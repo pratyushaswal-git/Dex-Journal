@@ -12,6 +12,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
 import { CloseSheet } from '@/components/CloseSheet';
+import { ManualEntry } from '@/components/ManualEntry';
 import type { Trade } from '@/lib/types';
 import clsx from 'clsx';
 
@@ -25,6 +26,8 @@ export default function QuickLog() {
   const settings = useSettings();
   const [formActive, setFormActive] = useState(false);
   const [closing, setClosing] = useState<Trade | null>(null);
+  /** null = live path; a string (possibly empty) = backfill mode. */
+  const [manualAddress, setManualAddress] = useState<string | null>(null);
 
   const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
   const sources = useLiveQuery(
@@ -63,6 +66,19 @@ export default function QuickLog() {
       ),
     [all]
   );
+
+  // Backfill takes the whole screen — it is a different task, not a variant of
+  // the log form, and the design gives it its own header.
+  if (manualAddress !== null) {
+    return (
+      <ManualEntry
+        sources={sources ?? []}
+        initialAddress={manualAddress || undefined}
+        onCancel={() => setManualAddress(null)}
+        onSaved={() => setManualAddress(null)}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-page">
@@ -115,6 +131,7 @@ export default function QuickLog() {
           sizePresets={settings.sizePresets}
           findOpenPosition={findOpenPosition}
           onActiveChange={setFormActive}
+          onManual={(address) => setManualAddress(address ?? '')}
         />
       </div>
 

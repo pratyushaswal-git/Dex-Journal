@@ -33,6 +33,26 @@ export function multiple(trade: Trade): number | null {
   return trade.exit_price / trade.entry_price;
 }
 
+/**
+ * Backfill only: derive an exit price from the mcap ratio.
+ *
+ * DexScreener has no historical prices, so a past exit price cannot be looked
+ * up — the user only knows the market cap they sold at. For fixed-supply
+ * memecoins the price ratio and the mcap ratio are identical, so this recovers
+ * a real `exit_price` and every other formula stays untouched. Nothing
+ * downstream needs to know the trade was backfilled.
+ *
+ * This is the one place mcap feeds the math rather than the display.
+ */
+export function backfillExitPrice(
+  entryPrice: number,
+  entryMcap: number,
+  exitMcap: number
+): number | null {
+  if (!(entryPrice > 0) || !(entryMcap > 0) || !(exitMcap >= 0)) return null;
+  return entryPrice * (exitMcap / entryMcap);
+}
+
 /** Unrealised multiple for an open position, against a live price. */
 export function liveMultiple(trade: Trade, livePrice: number): number | null {
   if (!trade.entry_price || !Number.isFinite(livePrice)) return null;

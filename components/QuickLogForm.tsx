@@ -35,6 +35,8 @@ type Props = {
   findOpenPosition: (contractAddress: string) => Trade | undefined;
   /** Fires when the form leaves idle, so the page can yield vertical space. */
   onActiveChange?: (active: boolean) => void;
+  /** Opens backfill mode, carrying the address across if there is one. */
+  onManual?: (address?: string) => void;
 };
 
 export function QuickLogForm({
@@ -42,6 +44,7 @@ export function QuickLogForm({
   sizePresets,
   findOpenPosition,
   onActiveChange,
+  onManual,
 }: Props) {
   const [state, setState] = useState<FormState>({ kind: 'idle' });
   const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
@@ -189,7 +192,10 @@ export function QuickLogForm({
             Paste contract address
           </button>
           <p className="text-center font-mono text-[10px] tracking-[0.04em] text-faint">
-            reads clipboard
+            reads clipboard ·{' '}
+            <button type="button" onClick={() => onManual?.()} className="underline underline-offset-2">
+              manual entry ↓
+            </button>
           </p>
         </div>
       ) : state.kind === 'typing' ? (
@@ -331,13 +337,22 @@ export function QuickLogForm({
       )}
 
       {state.kind === 'no_pair' && (
-        <button
-          type="button"
-          onClick={() => void resolve(state.address)}
-          className="h-btn rounded-control border border-hairline bg-input text-[15px] font-medium"
-        >
-          Retry lookup
-        </button>
+        <div className="flex flex-col gap-[9px]">
+          <button
+            type="button"
+            onClick={() => onManual?.(state.address)}
+            className="h-btn rounded-control bg-cta-bg text-[15px] font-semibold text-cta-ink active:bg-cta-press"
+          >
+            Enter manually
+          </button>
+          <button
+            type="button"
+            onClick={() => void resolve(state.address)}
+            className="h-btn rounded-control border border-hairline bg-input text-[15px] font-medium"
+          >
+            Retry lookup
+          </button>
+        </div>
       )}
     </div>
   );

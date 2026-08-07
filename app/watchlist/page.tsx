@@ -1,17 +1,196 @@
-import { BottomNav } from '@/components/BottomNav';
+'use client';
 
-/** Placeholder — Watchlist arrives at Build Order step 12. */
+import { useCallback, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useRouter } from 'next/navigation';
+import { db } from '@/lib/db';
+import { parseAddress, sameAddress } from '@/lib/address';
+import { prime } from '@/lib/clipboard';
+import { formatUsd } from '@/lib/format';
+import { deleteWatchlistEntry, putWatchlistEntry } from '@/lib/outbox';
+import { useSettings } from '@/lib/settings';
+import { usePrices } from '@/lib/usePrices';
+import { BottomNav } from '@/components/BottomNav';
+import { WatchlistRow, delta } from '@/components/WatchlistRow';
+import type { WatchlistEntry } from '@/lib/types';
+
+/**
+ * Watchlist. Deliberately thin: ticker, chain, what it was worth when added,
+ * what it is worth now, and the change since. That delta is the whole point —
+ * it shows what you would have made.
+ */
 export default function WatchlistPage() {
+  const router = useRouter();
+  const settings = useSettings();
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const entries = useLiveQuery(
+    () => db.watchlist.orderBy('updated_at').reverse().toArray(),
+    [],
+    undefined
+  );
+  const list = useMemo(() => entries ?? [], [entries]);
+
+  // Shares the same 30s batched poll as open positions.
+  const addresses = useMemo(() => list.map((e) => e.contract_address), [list]);
+  const prices = usePrices(addresses);
+
+  const add = useCallback(
+    async (raw: string) => {
+      const parsed = parseAddress(raw);
+      if (!parsed) {
+        setError('Not a contract address');
+        return;
+      }
+
+      if (list.some((e) => sameAddress(e.contract_address, parsed.address))) {
+        setError('Already on the watchlist');
+        return;
+      }
+
+      setAdding(true);
+      setError(null);
+
+      const result = await prime(parsed.address);
+
+      if (result.status !== 'ok') {
+        setError(result.status === 'no_pair' ? 'No tradeable pair' : 'Lookup failed');
+        setAdding(false);
+        return;
+      }
+
+      const now = new Date().toISOString();
+      await putWatchlistEntry({
+        id: crypto.randomUUID(),
+        contract_address: result.token.contractAddress,
+        chain: result.token.chain,
+        symbol: result.token.symbol,
+        token_name: result.token.tokenName,
+        added_mcap: result.token.mcap,
+        added_price: result.token.price,
+        note: null,
+        updated_at: now,
+        deleted_at: null,
+        created_at: now,
+      });
+
+      navigator.vibrate?.(15);
+      setAdding(false);
+      setTyping(false);
+    },
+    [list]
+  );
+
+  const paste = useCallback(async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) {
+        void add(text);
+        return;
+      }
+    } catch {
+      // Denied — same degradation as the log form.
+    }
+    setTyping(true);
+  }, [add]);
+
+  /**
+   * What the watchlist would have returned at the default size. The whole
+   * reason to keep a watchlist is to find out whether not buying was a
+   * mistake, so the number is stated rather than left to be inferred.
+   */
+  const missed = useMemo(() => {
+    const size = settings.sizePresets[0] ?? 10;
+    let total = 0;
+    let counted = 0;
+    for (const entry of list) {
+      const change = delta(entry, prices.get(entry.contract_address));
+      if (change === null) continue;
+      total += size * change;
+      counted++;
+    }
+    return counted ? { total, size } : null;
+  }, [list, prices, settings.sizePresets]);
+
   return (
     <div className="flex min-h-[100dvh] flex-col bg-page">
-      <header className="px-gutter pt-6">
+      <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Watchlist</h1>
+        <span className="font-mono text-[11px] text-faint">
+          {list.length} watched
+        </span>
       </header>
-      <div className="flex flex-1 items-center justify-center px-gutter">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-          build order step 12
-        </p>
+
+      <div className="flex-1">
+        {list.length === 0 ? (
+          <p className="px-gutter py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
+            nothing watched yet
+          </p>
+        ) : (
+          list.map((entry) => (
+            <WatchlistRow
+              key={entry.id}
+              entry={entry}
+              live={prices.get(entry.contract_address)}
+              expanded={expanded === entry.id}
+              onToggle={() => setExpanded(expanded === entry.id ? null : entry.id)}
+              onLogTrade={(e: WatchlistEntry) =>
+                // Prefills the log form: the address is already primed, so the
+                // token card is in memory before the screen finishes changing.
+                router.push(`/?ca=${encodeURIComponent(e.contract_address)}`)
+              }
+              onRemove={(e: WatchlistEntry) => void deleteWatchlistEntry(e.id)}
+            />
+          ))
+        )}
+
+        {missed && (
+          <p className="px-gutter py-[18px] font-mono text-[11px] leading-relaxed text-faint">
+            Missed on watched:{' '}
+            <span className={missed.total >= 0 ? 'text-muted' : 'text-muted'}>
+              {formatUsd(missed.total, { signed: true })}
+            </span>{' '}
+            at {formatUsd(missed.size)} each
+          </p>
+        )}
       </div>
+
+      {error && (
+        <p className="px-gutter pb-2 text-center font-mono text-[11px] text-warn">
+          {error}
+        </p>
+      )}
+
+      <div className="px-gutter pb-3.5">
+        {typing ? (
+          <input
+            autoFocus
+            type="text"
+            spellCheck={false}
+            placeholder="Paste contract address"
+            aria-label="Contract address"
+            onChange={(event) => {
+              const value = event.target.value.trim();
+              if (parseAddress(value)) void add(value);
+            }}
+            onKeyDown={(event) => event.key === 'Escape' && setTyping(false)}
+            className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={paste}
+            disabled={adding}
+            className="h-row w-full rounded-field border border-dashed border-edge bg-sunken text-[15px] font-medium disabled:text-faint"
+          >
+            {adding ? 'Resolving…' : 'Paste to watch'}
+          </button>
+        )}
+      </div>
+
       <BottomNav />
     </div>
   );

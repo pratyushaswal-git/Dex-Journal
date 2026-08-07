@@ -36,13 +36,14 @@ export async function mutate<T extends { id: string }>(
     if (op === 'put') {
       await (TABLES[table]() as never as { put: (r: T) => Promise<unknown> }).put(row);
     } else {
-      // Soft delete locally so the row disappears from every read immediately;
-      // the tombstone is what actually propagates.
+      // Delete locally rather than soft-deleting. A row left in IndexedDB with
+      // deleted_at set would have to be filtered out of every single read, and
+      // the one place that forgot would show a deleted row. The tombstone
+      // pushed below is what propagates the deletion to other devices — and
+      // it is also how sync.ts reconciles one coming the other way.
       await (
-        TABLES[table]() as never as {
-          update: (id: string, changes: object) => Promise<unknown>;
-        }
-      ).update(row.id, { deleted_at: now, updated_at: now });
+        TABLES[table]() as never as { delete: (id: string) => Promise<unknown> }
+      ).delete(row.id);
     }
 
     await db.outbox.add({

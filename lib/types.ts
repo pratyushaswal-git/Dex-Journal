@@ -60,6 +60,8 @@ export type WatchlistEntry = {
   symbol: string | null;
   token_name: string | null;
   added_mcap: number | null;
+  /** The delta is computed from this, not from mcap — see migration 0003. */
+  added_price: number | null;
   note: string | null;
   updated_at: string;
   deleted_at: string | null;

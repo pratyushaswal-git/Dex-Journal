@@ -37,6 +37,9 @@ type Props = {
   onActiveChange?: (active: boolean) => void;
   /** Opens backfill mode, carrying the address across if there is one. */
   onManual?: (address?: string) => void;
+  /** Resolved on mount — set by the watchlist's "Log trade". */
+  initialAddress?: string | null;
+  onAddToWatchlist?: (address: string) => void;
 };
 
 export function QuickLogForm({
@@ -45,6 +48,8 @@ export function QuickLogForm({
   findOpenPosition,
   onActiveChange,
   onManual,
+  initialAddress,
+  onAddToWatchlist,
 }: Props) {
   const [state, setState] = useState<FormState>({ kind: 'idle' });
   const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
@@ -126,6 +131,11 @@ export function QuickLogForm({
 
   // Prime on focus, so the fetch is already in flight before the thumb lands.
   useEffect(() => watchClipboard(), []);
+
+  // Arriving from the watchlist's "Log trade" — resolve straight away.
+  useEffect(() => {
+    if (initialAddress) void resolve(initialAddress);
+  }, [initialAddress, resolve]);
 
   const logEntry = useCallback(async () => {
     if (state.kind !== 'resolved' || !size || !activeSourceId || saving) return;
@@ -351,6 +361,18 @@ export function QuickLogForm({
             className="h-btn rounded-control border border-hairline bg-input text-[15px] font-medium"
           >
             Retry lookup
+          </button>
+          {/* The quiet third option — a token with no pool yet is exactly the
+              kind of thing worth watching rather than logging. */}
+          <button
+            type="button"
+            onClick={() => {
+              onAddToWatchlist?.(state.address);
+              clear();
+            }}
+            className="h-chip text-sm text-muted"
+          >
+            Add to watchlist instead
           </button>
         </div>
       )}

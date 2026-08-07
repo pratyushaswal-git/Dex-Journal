@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
-import { sameAddress } from '@/lib/address';
+import { parseAddress, sameAddress } from '@/lib/address';
 import { formatUsd, formatPercent } from '@/lib/format';
 import { summarise, todaysTrades } from '@/lib/metrics';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
+import { putWatchlistEntry } from '@/lib/outbox';
 import { BottomNav } from '@/components/BottomNav';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
@@ -28,6 +29,36 @@ export default function QuickLog() {
   const [closing, setClosing] = useState<Trade | null>(null);
   /** null = live path; a string (possibly empty) = backfill mode. */
   const [manualAddress, setManualAddress] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<string | null>(null);
+
+  // Arriving from the watchlist's "Log trade". Read directly rather than via
+  // useSearchParams, which would cost this route its static prerender.
+  useEffect(() => {
+    const ca = new URLSearchParams(window.location.search).get('ca');
+    if (!ca) return;
+    setPrefill(ca);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  const addToWatchlist = useCallback(async (address: string) => {
+    const now = new Date().toISOString();
+    await putWatchlistEntry({
+      id: crypto.randomUUID(),
+      contract_address: address,
+      chain: parseAddress(address)?.kind === 'evm' ? 'bsc' : 'solana',
+      symbol: null,
+      token_name: null,
+      // No pool means no figures to record; the row shows a dash until one
+      // exists, which is the honest state rather than a fabricated zero.
+      added_mcap: null,
+      added_price: null,
+      note: null,
+      updated_at: now,
+      deleted_at: null,
+      created_at: now,
+    });
+    navigator.vibrate?.(15);
+  }, []);
 
   const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
   const sources = useLiveQuery(
@@ -132,6 +163,8 @@ export default function QuickLog() {
           findOpenPosition={findOpenPosition}
           onActiveChange={setFormActive}
           onManual={(address) => setManualAddress(address ?? '')}
+          initialAddress={prefill}
+          onAddToWatchlist={(address) => void addToWatchlist(address)}
         />
       </div>
 

@@ -1,0 +1,120 @@
+'use client';
+
+import clsx from 'clsx';
+import { chainLabel } from '@/components/TradeRows';
+import { formatMcap, formatPrice, formatPercent, formatDuration } from '@/lib/format';
+import type { ResolvedToken } from '@/lib/dexscreener';
+import type { WatchlistEntry } from '@/lib/types';
+
+/**
+ * A watchlist row. The delta since it was added is the whole point — it shows
+ * what you would have made — so it is the only figure allowed to be large.
+ */
+
+/** Computed from price, not mcap, for the same reason P&L is. */
+export function delta(entry: WatchlistEntry, live: ResolvedToken | undefined): number | null {
+  if (!live) return null;
+  if (entry.added_price && entry.added_price > 0) {
+    return live.price / entry.added_price - 1;
+  }
+  // Pre-migration rows carry no added price; fall back to mcap so an old entry
+  // still shows something true rather than a dash forever.
+  if (entry.added_mcap && entry.added_mcap > 0 && live.mcap) {
+    return live.mcap / entry.added_mcap - 1;
+  }
+  return null;
+}
+
+function ageLabel(createdAt: string): string {
+  const minutes = (Date.now() - new Date(createdAt).getTime()) / 60_000;
+  return `${formatDuration(minutes)} ago`;
+}
+
+export function WatchlistRow({
+  entry,
+  live,
+  expanded,
+  onToggle,
+  onLogTrade,
+  onRemove,
+}: {
+  entry: WatchlistEntry;
+  live: ResolvedToken | undefined;
+  expanded: boolean;
+  onToggle: () => void;
+  onLogTrade: (entry: WatchlistEntry) => void;
+  onRemove: (entry: WatchlistEntry) => void;
+}) {
+  const change = delta(entry, live);
+
+  return (
+    <div className="flex flex-col gap-3 border-b border-rule px-gutter py-4">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex items-start justify-between text-left"
+      >
+        <span className="flex flex-col gap-1.5">
+          <span className="flex items-baseline gap-[9px]">
+            <span className="text-base font-semibold tracking-[0.03em]">
+              {entry.symbol ?? '—'}
+            </span>
+            <span className="rounded-meta border border-hairline px-[5px] py-0.5 font-mono text-[10px] text-faint">
+              {chainLabel(entry.chain)}
+            </span>
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-faint">
+            added {formatMcap(entry.added_mcap)}
+            {entry.added_price ? ` · ${formatPrice(entry.added_price)}` : ''}
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-faint">
+            {ageLabel(entry.created_at)}
+          </span>
+        </span>
+
+        <span className="flex flex-col items-end gap-1">
+          <span
+            className={clsx(
+              'font-mono text-2xl tabular-nums',
+              change === null ? 'text-faint' : change >= 0 ? 'text-win' : 'text-loss'
+            )}
+          >
+            {change === null
+              ? '—'
+              : `${change >= 0 ? '+' : '−'}${formatPercent(Math.abs(change))}`}
+          </span>
+          <span className="font-mono text-xs tabular-nums text-muted">
+            now {live ? formatMcap(live.mcap) : '—'}
+          </span>
+          <span className="font-mono text-xs tabular-nums text-muted">
+            {live ? formatPrice(live.price) : ''}
+          </span>
+        </span>
+      </button>
+
+      {entry.note && (
+        <p className="font-mono text-[11px] text-faint">{entry.note}</p>
+      )}
+
+      {expanded && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => onLogTrade(entry)}
+            className="h-chip flex-1 rounded-control border border-hairline bg-input text-sm font-medium"
+          >
+            Log trade
+          </button>
+          <button
+            type="button"
+            onClick={() => onRemove(entry)}
+            aria-label={`Remove ${entry.symbol}`}
+            className="h-chip w-14 rounded-control border border-hairline text-sm text-faint"
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

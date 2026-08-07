@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo, IBM_Plex_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import { SyncProvider } from '@/components/SyncProvider';
 import { THEME_BOOT_SCRIPT, THEME_COLOR } from '@/lib/theme';
 import './globals.css';
 
@@ -44,7 +45,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className={`${archivo.variable} ${plexMono.variable}`}>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SyncProvider />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

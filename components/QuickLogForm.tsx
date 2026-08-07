@@ -1,0 +1,337 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { parseAddress, truncateAddress } from '@/lib/address';
+import { resolveToken, type ResolvedToken } from '@/lib/dexscreener';
+import { cacheToken } from '@/lib/db';
+import { putTrade } from '@/lib/outbox';
+import { formatMcap, formatUsd } from '@/lib/format';
+import { NoPairCard, TokenCard, TokenCardSkeleton } from '@/components/TokenCard';
+import type { Source, Trade } from '@/lib/types';
+
+/**
+ * The log form. Six states: idle · resolving · resolved · not found ·
+ * duplicate · manual.
+ *
+ * No transitions anywhere in here — the design is explicit that the log form
+ * carries none. Speed is the product.
+ */
+
+type FormState =
+  | { kind: 'idle' }
+  /** Clipboard unavailable or empty — type or paste by hand instead. */
+  | { kind: 'typing' }
+  | { kind: 'resolving'; address: string }
+  | { kind: 'resolved'; token: ResolvedToken }
+  | { kind: 'no_pair'; address: string; checkedAt: string }
+  | { kind: 'error'; address: string; message: string };
+
+type Props = {
+  sources: Source[];
+  sizePresets: number[];
+  /** An already-open position on the same CA, if there is one. */
+  findOpenPosition: (contractAddress: string) => Trade | undefined;
+  /** Fires when the form leaves idle, so the page can yield vertical space. */
+  onActiveChange?: (active: boolean) => void;
+};
+
+export function QuickLogForm({
+  sources,
+  sizePresets,
+  findOpenPosition,
+  onActiveChange,
+}: Props) {
+  const [state, setState] = useState<FormState>({ kind: 'idle' });
+  const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    onActiveChange?.(state.kind !== 'idle');
+  }, [state.kind, onActiveChange]);
+
+  const selfSource = sources.find((s) => s.kind === 'self');
+  const activeSourceId = sourceId ?? selfSource?.id ?? sources[0]?.id ?? null;
+
+  const resolve = useCallback(async (raw: string) => {
+    const parsed = parseAddress(raw);
+
+    if (!parsed) {
+      setState({ kind: 'error', address: raw, message: 'Not a contract address' });
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setState({ kind: 'resolving', address: parsed.address });
+
+    const result = await resolveToken(parsed.address, controller.signal);
+
+    if (controller.signal.aborted) return;
+
+    if (result.status === 'ok') {
+      setState({ kind: 'resolved', token: result.token });
+      // Immutable metadata, cached forever — a repeat trade on this token
+      // fetches price only.
+      void cacheToken({
+        contract_address: result.token.contractAddress,
+        chain: result.token.chain,
+        symbol: result.token.symbol,
+        token_name: result.token.tokenName,
+        pair_address: result.token.pairAddress,
+        dex: result.token.dex,
+        cached_at: new Date().toISOString(),
+      });
+    } else if (result.status === 'no_pair') {
+      setState({
+        kind: 'no_pair',
+        address: parsed.address,
+        checkedAt: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+      });
+    } else {
+      setState({ kind: 'error', address: parsed.address, message: result.message });
+    }
+  }, []);
+
+  const readClipboard = useCallback(async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) {
+        void resolve(text);
+        return;
+      }
+    } catch {
+      // Permission denied, or no clipboard API at all.
+    }
+    // Degrade to a field rather than a dialog: the tap already happened, and
+    // a blocking prompt would cost more time than typing does.
+    setState({ kind: 'typing' });
+  }, [resolve]);
+
+  const clear = useCallback(() => {
+    abortRef.current?.abort();
+    setState({ kind: 'idle' });
+  }, []);
+
+  const logEntry = useCallback(async () => {
+    if (state.kind !== 'resolved' || !size || !activeSourceId || saving) return;
+
+    const token = state.token;
+    const now = new Date().toISOString();
+
+    const trade: Trade = {
+      id: crypto.randomUUID(),
+      contract_address: token.contractAddress,
+      chain: token.chain,
+      pair_address: token.pairAddress,
+      dex: token.dex,
+      symbol: token.symbol,
+      token_name: token.tokenName,
+      entry_at: now,
+      // entry_mcap is NOT NULL in the schema; 0 stands for "not reported" and
+      // formatMcap renders it as a dash. Price is what the P&L uses.
+      entry_mcap: token.mcap ?? 0,
+      entry_price: token.price,
+      entry_liquidity: token.liquidity,
+      size_usd: size,
+      exit_at: null,
+      exit_mcap: null,
+      exit_price: null,
+      status: 'open',
+      entry_method: 'live',
+      source_id: activeSourceId,
+      note: null,
+      updated_at: now,
+      deleted_at: null,
+      created_at: now,
+    };
+
+    setSaving(true);
+
+    // Local write and outbox entry, one transaction. The network write happens
+    // afterwards from the queue — nothing here waits on it.
+    await putTrade(trade);
+
+    // Confirms the save without looking.
+    navigator.vibrate?.(15);
+
+    setState({ kind: 'idle' });
+    setSize(sizePresets[0] ?? null);
+    setSaving(false);
+  }, [state, size, activeSourceId, saving, sizePresets]);
+
+  const duplicate =
+    state.kind === 'resolved' ? findOpenPosition(state.token.contractAddress) : undefined;
+
+  const canLog = state.kind === 'resolved' && !!size && !!activeSourceId && !saving;
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* ---- paste target ---- */}
+      {state.kind === 'idle' ? (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={readClipboard}
+            className="h-row w-full rounded-field border border-dashed border-edge bg-sunken text-[15px] font-medium"
+          >
+            Paste contract address
+          </button>
+          <p className="text-center font-mono text-[10px] tracking-[0.04em] text-faint">
+            reads clipboard
+          </p>
+        </div>
+      ) : state.kind === 'typing' ? (
+        <input
+          autoFocus
+          type="text"
+          spellCheck={false}
+          autoComplete="off"
+          placeholder="Paste contract address"
+          aria-label="Contract address"
+          onChange={(event) => {
+            const value = event.target.value.trim();
+            // Resolve as soon as it parses — pasting is one event, and waiting
+            // for a submit tap would cost a second for nothing.
+            if (parseAddress(value)) void resolve(value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setState({ kind: 'idle' });
+          }}
+          className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+        />
+      ) : (
+        <div
+          className={clsx(
+            'flex h-row items-center justify-between rounded-field border bg-surface px-4 font-mono text-[13px] text-muted',
+            state.kind === 'no_pair' ? 'border-warn-edge' : 'border-hairline'
+          )}
+        >
+          <span>{truncateAddress(state.kind === 'resolved' ? state.token.contractAddress : state.address)}</span>
+          {state.kind === 'resolving' ? (
+            <span className="text-[11px] text-faint">resolving</span>
+          ) : state.kind === 'no_pair' ? (
+            <span className="text-[11px] text-warn">no pair</span>
+          ) : (
+            <button type="button" onClick={clear} className="text-[11px] text-faint">
+              clear
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ---- duplicate warning: warn, never block ---- */}
+      {duplicate && (
+        <div className="flex items-center justify-between rounded-r-field border border-l-2 border-hairline border-l-warn bg-surface px-4 py-3.5">
+          <span className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">Already open</span>
+            <span className="font-mono text-[11px] tabular-nums text-muted">
+              {formatUsd(duplicate.size_usd)} at {formatMcap(duplicate.entry_mcap)}
+            </span>
+          </span>
+        </div>
+      )}
+
+      {/* ---- token card ---- */}
+      {state.kind === 'resolving' && <TokenCardSkeleton />}
+      {state.kind === 'resolved' && <TokenCard token={state.token} />}
+      {state.kind === 'no_pair' && (
+        <NoPairCard address={state.address} checkedAt={state.checkedAt} />
+      )}
+      {state.kind === 'error' && (
+        <div className="rounded-card border border-warn-edge bg-surface p-4 text-[13px] text-muted">
+          {state.message}
+        </div>
+      )}
+
+      {/* ---- size + source + CTA, only once there is something to log ---- */}
+      {state.kind === 'resolved' && (
+        <>
+          <div className="flex flex-col gap-[9px]">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-[0.12em] text-faint">Size</span>
+              <span className="font-mono text-[10px] text-faint">USD</span>
+            </div>
+
+            <label className="flex h-row items-center gap-1.5 rounded-field border border-hairline bg-input px-4 font-mono tabular-nums focus-within:border-focus focus-within:shadow-focus">
+              <span className="text-[19px] text-muted">$</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={size ?? ''}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, '');
+                  setSize(digits ? Number(digits) : null);
+                }}
+                aria-label="Size in USD"
+                className="w-full bg-transparent text-[19px] text-ink outline-none"
+              />
+            </label>
+
+            <div className="grid grid-cols-4 gap-2">
+              {sizePresets.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setSize(preset)}
+                  className={clsx(
+                    'h-chip rounded-control border font-mono text-sm',
+                    size === preset
+                      ? 'border-edge-strong bg-hairline text-ink'
+                      : 'border-hairline bg-surface text-muted'
+                  )}
+                >
+                  ${preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-[9px]">
+            <span className="text-[10px] uppercase tracking-[0.12em] text-faint">Source</span>
+            <div className="flex gap-2 overflow-x-auto">
+              {sources.map((source) => (
+                <button
+                  key={source.id}
+                  type="button"
+                  onClick={() => setSourceId(source.id)}
+                  className={clsx(
+                    'h-chip shrink-0 whitespace-nowrap rounded-control border px-4 text-sm',
+                    activeSourceId === source.id
+                      ? 'border-edge-strong bg-hairline font-medium text-ink'
+                      : 'border-hairline bg-surface text-muted'
+                  )}
+                >
+                  {source.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={logEntry}
+            disabled={!canLog}
+            className="h-btn rounded-control bg-cta-bg text-[15px] font-semibold text-cta-ink active:bg-cta-press disabled:bg-input disabled:text-faint"
+          >
+            {duplicate ? 'Log second entry' : 'Log entry'}
+          </button>
+        </>
+      )}
+
+      {state.kind === 'no_pair' && (
+        <button
+          type="button"
+          onClick={() => void resolve(state.address)}
+          className="h-btn rounded-control border border-hairline bg-input text-[15px] font-medium"
+        >
+          Retry lookup
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Design tokens — the single definition. Extracted from
+   design/design-system-three-proposals/project/*.dc.html.
+
+   No component may hard-code a hex or a Tailwind palette class. Everything
+   routes through these, keyed off data-theme on <html>. Per-theme differences
+   belong here and nowhere else.
+--------------------------------------------------------------------------- */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* tier 1 — the named palette */
+  --page: #0b0d0f;
+  --deep: #07090a;
+  --surface: #14181c;
+  --input: #1c2126;
+  --hairline: #262c33;
+  --ink: #e8ebed;
+  --muted: #8a949e;
+  --faint: #5a636c;
+  --cta-bg: #e6e2d8;
+  --cta-ink: #0b0d0f;
+  --win: #35c46e;
+  --loss: #f2544b;
+  --warn: #d9a03c;
+  --focus: #4b6bb5;
+
+  /* tier 2 — structural values the screens use */
+  --sunken: #0e1113;
+  --rule: #14181c;
+  --edge: #3b444d;
+  --edge-strong: #57616b;
+  --skeleton-dim: #1a1e22;
+  --cta-press: #c8c4bb;
+  --win-edge: #2c5c3e;
+  --loss-edge: #3a2a2a;
+  --warn-edge: #4a3c1e;
+  --win-wash: #182420;
+  --loss-wash: #241a1a;
+  --icon-tile: #0f1316;
+
+  /* focus ring wash — the 3px halo outside the 1px --focus border */
+  --focus-ring: rgb(75 107 181 / 0.18);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --page: #f1efe9;
+  --deep: #f4f1e9;
+  --surface: #fbfaf7;
+  --input: #e7e3d9;
+  --hairline: #dcd7cc;
+  --ink: #16191c;
+  --muted: #5f676d;
+  --faint: #787f85;
+  --cta-bg: #16191c;
+  --cta-ink: #f1efe9;
+  --win: #0f8a47;
+  --loss: #c33629;
+  --warn: #9a6a12;
+  --focus: #2f4e9e;
+
+  --sunken: #e9e6de;
+  --rule: #e5e1d7;
+  --edge: #b9b2a4;
+  --edge-strong: #a79e8d;
+  --skeleton-dim: #edeae1;
+  --cta-press: #2c3136;
+  --win-edge: #8fc5a4;
+  --loss-edge: #e0b8b2;
+  --warn-edge: #e0cba0;
+  --win-wash: #dff0e5;
+  --loss-wash: #f7e2de;
+  --icon-tile: #e6e2d8;
+
+  --focus-ring: rgb(47 78 158 / 0.15);
+}
+
+@layer base {
+  html {
+    background: var(--deep);
+  }
+
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-archivo), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Every figure in this app is mono and tabular. Vertical lists of numbers
+     align on the decimal — non-negotiable, both themes. */
+  .font-mono,
+  [class*='font-mono'] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visible keyboard focus everywhere, using --focus. Pointer clicks don't
+     raise it; keyboard navigation always does. */
+  :focus-visible {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  /* Makes the datetime-local pickers in backfill mode legible rather than
+     rendering as white boxes. Belongs to color-scheme above; restated here so
+     the reason survives. */
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

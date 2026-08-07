@@ -4,11 +4,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { sameAddress } from '@/lib/address';
-import { formatDuration, formatMcap, formatUsd, formatPercent } from '@/lib/format';
-import { holdMins, isOvernight, summarise, todaysTrades } from '@/lib/metrics';
+import { formatUsd, formatPercent } from '@/lib/format';
+import { summarise, todaysTrades } from '@/lib/metrics';
 import { useSettings } from '@/lib/settings';
+import { usePrices } from '@/lib/usePrices';
 import { BottomNav } from '@/components/BottomNav';
 import { QuickLogForm } from '@/components/QuickLogForm';
+import { OpenPositions } from '@/components/OpenPositions';
+import { CloseSheet } from '@/components/CloseSheet';
+import type { Trade } from '@/lib/types';
 import clsx from 'clsx';
 
 /**
@@ -20,6 +24,7 @@ import clsx from 'clsx';
 export default function QuickLog() {
   const settings = useSettings();
   const [formActive, setFormActive] = useState(false);
+  const [closing, setClosing] = useState<Trade | null>(null);
 
   const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
   const sources = useLiveQuery(
@@ -42,6 +47,14 @@ export default function QuickLog() {
         .sort((a, b) => b.entry_at.localeCompare(a.entry_at)),
     [all]
   );
+
+  // One batched poll covers every open position. Closed trades are never
+  // polled — they don't change.
+  const openAddresses = useMemo(
+    () => open.map((t) => t.contract_address),
+    [open]
+  );
+  const prices = usePrices(openAddresses);
 
   const findOpenPosition = useCallback(
     (contractAddress: string) =>
@@ -106,59 +119,28 @@ export default function QuickLog() {
       </div>
 
       {/* ---- open positions ---- */}
-      {!formActive && open.length > 0 && (
-        <section className="flex flex-col gap-0.5 border-t border-hairline px-gutter pb-1 pt-3">
-          <div className="flex items-baseline justify-between pb-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
-              Open · {open.length}
-            </span>
-            <span className="font-mono text-[11px] tabular-nums text-faint">
-              {formatUsd(today.deployedUsd)}
-            </span>
-          </div>
-
-          {open.map((trade) => {
-            const held = holdMins(trade);
-            const overnight = isOvernight(
-              trade,
-              settings.timezone,
-              settings.rolloverHour
-            );
-
-            return (
-              <div
-                key={trade.id}
-                className="flex h-row items-center justify-between border-t border-rule"
-              >
-                <span className="flex flex-col gap-1">
-                  <span className="text-sm font-semibold tracking-[0.03em]">
-                    {trade.symbol}
-                  </span>
-                  <span className="font-mono text-[11px] tabular-nums text-faint">
-                    {formatMcap(trade.entry_mcap)} ·{' '}
-                    <span className={overnight ? 'text-warn' : undefined}>
-                      {formatDuration(held)}
-                    </span>
-                  </span>
-                </span>
-
-                <span className="flex flex-col items-end gap-[3px]">
-                  {/* Live mcap and the running multiple arrive with the 30s
-                      batched poll at Build Order step 9. */}
-                  <span className="font-mono text-[11px] tabular-nums text-faint">
-                    {formatUsd(trade.size_usd)}
-                  </span>
-                  <span className="font-mono text-[10px] text-faint">
-                    {sources?.find((s) => s.id === trade.source_id)?.name ?? ''}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </section>
+      {!formActive && (
+        <OpenPositions
+          trades={open}
+          prices={prices}
+          sources={sources ?? []}
+          timezone={settings.timezone}
+          rolloverHour={settings.rolloverHour}
+          deployedUsd={today.deployedUsd}
+          onClose={setClosing}
+        />
       )}
 
       <BottomNav />
+
+      {closing && (
+        <CloseSheet
+          trade={closing}
+          live={prices.get(closing.contract_address)}
+          sourceName={sources?.find((s) => s.id === closing.source_id)?.name ?? ''}
+          onDone={() => setClosing(null)}
+        />
+      )}
     </div>
   );
 }

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { parseAddress, truncateAddress } from '@/lib/address';
-import { resolveToken, type ResolvedToken } from '@/lib/dexscreener';
+import { type ResolvedToken } from '@/lib/dexscreener';
+import { prime, takePrimed, watchClipboard } from '@/lib/clipboard';
 import { cacheToken } from '@/lib/db';
 import { putTrade } from '@/lib/outbox';
 import { formatMcap, formatUsd } from '@/lib/format';
@@ -46,7 +47,8 @@ export function QuickLogForm({
   const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  /** Guards against a slow earlier lookup overwriting a newer one. */
+  const sequence = useRef(0);
 
   useEffect(() => {
     onActiveChange?.(state.kind !== 'idle');
@@ -63,15 +65,17 @@ export function QuickLogForm({
       return;
     }
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const ticket = ++sequence.current;
 
-    setState({ kind: 'resolving', address: parsed.address });
+    // If the clipboard watcher already primed this address on focus, the
+    // response is in memory and this resolves within the frame — no skeleton.
+    const alreadyPrimed = takePrimed(parsed.address);
+    if (!alreadyPrimed) setState({ kind: 'resolving', address: parsed.address });
 
-    const result = await resolveToken(parsed.address, controller.signal);
+    const result = await (alreadyPrimed ?? prime(parsed.address));
 
-    if (controller.signal.aborted) return;
+    // A newer paste won the race; drop this one.
+    if (ticket !== sequence.current) return;
 
     if (result.status === 'ok') {
       setState({ kind: 'resolved', token: result.token });
@@ -113,9 +117,12 @@ export function QuickLogForm({
   }, [resolve]);
 
   const clear = useCallback(() => {
-    abortRef.current?.abort();
+    sequence.current++;
     setState({ kind: 'idle' });
   }, []);
+
+  // Prime on focus, so the fetch is already in flight before the thumb lands.
+  useEffect(() => watchClipboard(), []);
 
   const logEntry = useCallback(async () => {
     if (state.kind !== 'resolved' || !size || !activeSourceId || saving) return;

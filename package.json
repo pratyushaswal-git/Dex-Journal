@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "set-pin": "node scripts/set-pin.mjs"
+    "set-pin": "node scripts/set-pin.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.2",

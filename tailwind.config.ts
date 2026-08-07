@@ -45,6 +45,9 @@ const config: Config = {
         'win-wash': 'var(--win-wash)',
         'loss-wash': 'var(--loss-wash)',
         'icon-tile': 'var(--icon-tile)',
+        'bar-win': 'var(--bar-win)',
+        'bar-loss': 'var(--bar-loss)',
+        'strip-active': 'var(--strip-active)',
       },
       borderRadius: {
         meta: '3px', // metadata chips

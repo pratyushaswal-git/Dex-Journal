@@ -44,6 +44,9 @@
   --win-wash: #182420;
   --loss-wash: #241a1a;
   --icon-tile: #0f1316;
+  --bar-win: #1f5e3a;
+  --bar-loss: #7a2b26;
+  --strip-active: #101416;
 
   /* focus ring wash — the 3px halo outside the 1px --focus border */
   --focus-ring: rgb(75 107 181 / 0.18);
@@ -79,6 +82,9 @@
   --win-wash: #dff0e5;
   --loss-wash: #f7e2de;
   --icon-tile: #e6e2d8;
+  --bar-win: #a8d6b8;
+  --bar-loss: #e6b0a9;
+  --strip-active: #e4e1d9;
 
   --focus-ring: rgb(47 78 158 / 0.15);
 }

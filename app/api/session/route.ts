@@ -36,6 +36,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (result.reason === 'bad_hash') {
+      return NextResponse.json(
+        {
+          error:
+            'APP_PIN_HASH is malformed. Escape the dollar signs in .env.local (\\$2a\\$12\\$…) or re-run: npm run set-pin',
+        },
+        { status: 503 }
+      );
+    }
+
     if (result.reason === 'locked') {
       return NextResponse.json(
         { error: 'locked', retryAfterSeconds: result.retryAfterSeconds },

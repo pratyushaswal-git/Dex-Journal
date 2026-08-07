@@ -15,6 +15,7 @@ const MAX_LOCK_MS = 15 * 60_000;
 export type PinResult =
   | { ok: true }
   | { ok: false; reason: 'not_configured' }
+  | { ok: false; reason: 'bad_hash' }
   | { ok: false; reason: 'locked'; retryAfterSeconds: number }
   | { ok: false; reason: 'wrong'; attemptsRemaining: number };
 
@@ -51,9 +52,18 @@ function lockDuration(failedCount: number): number {
   return Math.min(BASE_LOCK_MS * 2 ** Math.max(over, 0), MAX_LOCK_MS);
 }
 
+/** Every bcrypt hash is `$2<a|b|y>$<cost>$<22-char salt><31-char digest>`. */
+const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
 export async function verifyPin(pin: string): Promise<PinResult> {
   const hash = process.env.APP_PIN_HASH;
   if (!hash) return { ok: false, reason: 'not_configured' };
+
+  // A malformed hash is a configuration fault, not a wrong PIN, and must not
+  // be reported as one — dotenv expands the $ in an unescaped bcrypt hash and
+  // silently truncates it, which otherwise presents as "incorrect PIN" forever
+  // no matter what you type.
+  if (!BCRYPT_HASH.test(hash)) return { ok: false, reason: 'bad_hash' };
 
   const attempts = await readAttempts();
 

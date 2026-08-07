@@ -68,8 +68,18 @@ function prompt(question) {
   });
 }
 
+/**
+ * dotenv expands `$NAME` as a variable reference, and a bcrypt hash is all
+ * dollar signs — `$2a$12$<salt>` loses its prefix and salt entirely, leaving a
+ * truncated string that fails every comparison. Quoting the value does not
+ * help; only escaping the dollars does.
+ */
+function escapeForEnv(value) {
+  return value.replace(/\$/g, '\\$');
+}
+
 function upsertEnv(contents, key, value) {
-  const line = `${key}=${value}`;
+  const line = `${key}=${escapeForEnv(value)}`;
   const pattern = new RegExp(`^${key}=.*$`, 'm');
   return pattern.test(contents)
     ? contents.replace(pattern, line)
@@ -99,4 +109,9 @@ const hash = bcrypt.hashSync(pin, ROUNDS);
 writeFileSync(ENV_PATH, upsertEnv(readFileSync(ENV_PATH, 'utf8'), 'APP_PIN_HASH', hash));
 
 console.log('\nAPP_PIN_HASH written to .env.local.');
-console.log('Restart the dev server, and set the same value in Vercel before deploying.');
+console.log('Restart the dev server — Next only reads .env.local at startup.');
+console.log(
+  'In Vercel, paste the hash UNESCAPED (no backslashes): the dashboard stores\n' +
+    'values literally, so the escaping is a dotenv-file concern only.'
+);
+console.log(`\n  ${hash}\n`);

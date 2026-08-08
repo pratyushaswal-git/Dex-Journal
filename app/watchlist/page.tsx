@@ -15,7 +15,7 @@ import {
 } from '@/lib/outbox';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
-import { BottomNav } from '@/components/BottomNav';
+import { AppShell } from '@/components/AppShell';
 import { WatchlistRow, delta } from '@/components/WatchlistRow';
 import { WatchlistTabs } from '@/components/WatchlistTabs';
 import type { WatchlistEntry } from '@/lib/types';
@@ -193,8 +193,8 @@ export default function WatchlistPage() {
   }, [list, prices, settings.sizePresets]);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-page">
-      <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6">
+    <AppShell>
+      <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6 md:items-end md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Watchlist</h1>
         <span className="font-mono text-[11px] text-faint">
           {activeList === null
@@ -287,7 +287,6 @@ export default function WatchlistPage() {
         )}
       </div>
 
-      <BottomNav />
-    </div>
+    </AppShell>
   );
 }

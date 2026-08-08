@@ -20,7 +20,7 @@ import type { Source, Trade } from '@/lib/types';
 const WASH_MS = 600;
 
 /** Flashes a win/loss wash when the value changes, then decays. */
-function useTickWash(value: number | null | undefined) {
+export function useTickWash(value: number | null | undefined) {
   const previous = useRef<number | null | undefined>(value);
   const [wash, setWash] = useState<'up' | 'down' | null>(null);
 

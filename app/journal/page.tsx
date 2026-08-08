@@ -18,7 +18,7 @@ import {
   groupByDay,
   type Filters,
 } from '@/lib/journal';
-import { BottomNav } from '@/components/BottomNav';
+import { AppShell } from '@/components/AppShell';
 import { DayPnlStrip } from '@/components/DayPnlStrip';
 import { JournalFilters } from '@/components/JournalFilters';
 import { TradeCard, TradeTable } from '@/components/TradeRows';
@@ -88,8 +88,8 @@ export default function JournalPage() {
   const activeCount = countActiveFilters(filters);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-page">
-      <header className="flex items-center justify-between px-gutter pb-2 pt-6">
+    <AppShell>
+      <header className="flex items-center justify-between px-gutter pb-2 pt-6 md:items-end md:border-b md:border-hairline md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Journal</h1>
         <button
           type="button"
@@ -106,7 +106,7 @@ export default function JournalPage() {
         onSelect={(day) => updateFilters({ ...filters, day })}
       />
 
-      <div className="grid grid-cols-4 gap-2 border-b border-hairline bg-sunken px-gutter py-3 font-mono tabular-nums">
+      <div className="grid grid-cols-4 gap-2 border-b border-hairline bg-sunken px-gutter py-3 font-mono tabular-nums md:px-7">
         {[
           ['Trades', String(summary.count), ''],
           ['Win rate', formatPercent(summary.winRate), ''],
@@ -160,7 +160,7 @@ export default function JournalPage() {
             </div>
 
             {/* Desktop: the full table. Never horizontally scrolling on a phone. */}
-            <div className="hidden overflow-x-auto px-gutter pt-2 md:block">
+            <div className="hidden overflow-x-auto px-7 pt-2 md:block">
               <TradeTable
                 trades={filtered}
                 sources={sources ?? []}
@@ -171,8 +171,6 @@ export default function JournalPage() {
           </>
         )}
       </div>
-
-      <BottomNav />
 
       {showFilters && (
         <JournalFilters
@@ -194,6 +192,6 @@ export default function JournalPage() {
           onClose={() => setDetail(null)}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

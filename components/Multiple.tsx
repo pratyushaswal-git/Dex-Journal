@@ -17,7 +17,8 @@ export type MultipleSize =
   | 'lead' // 28/15 · large inline
   | 'card' // 26/14 · journal card, mobile
   | 'compute' // 22/13 · backfill "computes to"
-  | 'row' // 20/12 · open position row
+  | 'open' // 24/14 · open position row, desktop
+  | 'row' // 20/12 · open position row, mobile
   | 'table' // 15/11 · journal table, desktop
   | 'chip'; // 11/9  · chip
 
@@ -31,6 +32,7 @@ const SCALE: Record<MultipleSize, { whole: number; decimal: number }> = {
   lead: { whole: 28, decimal: 15 },
   card: { whole: 26, decimal: 14 },
   compute: { whole: 22, decimal: 13 },
+  open: { whole: 24, decimal: 14 },
   row: { whole: 20, decimal: 12 },
   table: { whole: 15, decimal: 11 },
   chip: { whole: 11, decimal: 9 },

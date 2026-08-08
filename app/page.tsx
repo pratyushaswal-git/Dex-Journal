@@ -9,7 +9,7 @@ import { summarise, todaysTrades } from '@/lib/metrics';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
 import { putWatchlistEntry } from '@/lib/outbox';
-import { BottomNav } from '@/components/BottomNav';
+import { AppShell } from '@/components/AppShell';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
 import dynamic from 'next/dynamic';
@@ -26,6 +26,13 @@ const CloseSheet = dynamic(() =>
 );
 const ManualEntry = dynamic(() =>
   import('@/components/ManualEntry').then((m) => m.ManualEntry)
+);
+/**
+ * The desktop second column — live rows plus "Closed today". A phone renders
+ * none of it, so there is no reason for a phone to download it.
+ */
+const DesktopPositions = dynamic(() =>
+  import('@/components/DesktopPositions').then((m) => m.DesktopPositions)
 );
 
 /**
@@ -105,6 +112,15 @@ export default function QuickLog() {
   );
   const prices = usePrices(openAddresses);
 
+  // Desktop has the room for a "Closed today" block the phone doesn't.
+  const settledToday = useMemo(
+    () =>
+      todaysTrades(all, settings.timezone, settings.rolloverHour)
+        .filter((t) => t.status !== 'open')
+        .sort((a, b) => (b.exit_at ?? '').localeCompare(a.exit_at ?? '')),
+    [all, settings.timezone, settings.rolloverHour]
+  );
+
   const findOpenPosition = useCallback(
     (contractAddress: string) =>
       all.find(
@@ -126,25 +142,62 @@ export default function QuickLog() {
     );
   }
 
+  const pnlTone = clsx(
+    today.netPnl > 0 ? 'text-win' : today.netPnl < 0 ? 'text-loss' : 'text-muted'
+  );
+
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-page">
+    <AppShell>
       {/* ---- header: today at a glance ---- */}
-      <header className="flex items-start justify-between px-gutter pb-0 pt-6">
+      <header className="flex items-start justify-between px-gutter pb-0 pt-6 md:items-end md:border-b md:border-hairline md:px-7 md:pb-[18px] md:pt-6">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">New trade</h1>
-        <span className="flex flex-col items-end gap-[3px]">
-          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
-            today
+
+        {/* Mobile shows today's P&L alone; desktop has room for deployed too. */}
+        <span className="flex items-end gap-[34px] font-mono tabular-nums">
+          <span className="hidden flex-col items-end gap-1 md:flex">
+            <span className="font-sans text-[9px] uppercase tracking-[0.14em] text-faint">
+              Deployed
+            </span>
+            <span className="text-base">{formatUsd(today.deployedUsd)}</span>
           </span>
-          <span
-            className={clsx(
-              'font-mono text-lg tabular-nums',
-              today.netPnl > 0 ? 'text-win' : today.netPnl < 0 ? 'text-loss' : 'text-muted'
-            )}
-          >
-            {formatUsd(today.netPnl, { signed: today.netPnl !== 0 })}
+          <span className="flex flex-col items-end gap-[3px] md:gap-1">
+            <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-faint md:tracking-[0.14em]">
+              Today
+            </span>
+            <span className={clsx('text-lg md:text-xl', pnlTone)}>
+              {formatUsd(today.netPnl, { signed: today.netPnl !== 0 })}
+            </span>
           </span>
         </span>
       </header>
+
+      {/* ---- desktop: form left at 520px, positions right ---- */}
+      <div className="hidden min-h-0 flex-1 md:flex">
+        <div className="flex w-[520px] shrink-0 flex-col gap-[18px] border-r border-hairline p-7">
+          <QuickLogForm
+            sources={sources ?? []}
+            sizePresets={settings.sizePresets}
+            findOpenPosition={findOpenPosition}
+            onManual={(address) => setManualAddress(address ?? '')}
+            initialAddress={prefill}
+            onAddToWatchlist={(address) => void addToWatchlist(address)}
+            layout="desktop"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <DesktopPositions
+            open={open}
+            settledToday={settledToday}
+            prices={prices}
+            sources={sources ?? []}
+            onClose={setClosing}
+          />
+        </div>
+      </div>
+
+      {/* ---- mobile ---- */}
+      <div className="flex min-h-0 flex-1 flex-col md:hidden">
 
       {!formActive && (
         <div className="flex flex-1 flex-col justify-center px-gutter">
@@ -200,7 +253,7 @@ export default function QuickLog() {
         />
       )}
 
-      <BottomNav />
+      </div>
 
       {closing && (
         <CloseSheet
@@ -210,6 +263,6 @@ export default function QuickLog() {
           onDone={() => setClosing(null)}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

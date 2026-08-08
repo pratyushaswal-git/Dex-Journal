@@ -40,6 +40,8 @@ type Props = {
   /** Resolved on mount — set by the watchlist's "Log trade". */
   initialAddress?: string | null;
   onAddToWatchlist?: (address: string) => void;
+  /** Desktop lays size and the actions out in rows rather than stacks. */
+  layout?: 'mobile' | 'desktop';
 };
 
 export function QuickLogForm({
@@ -50,7 +52,9 @@ export function QuickLogForm({
   onManual,
   initialAddress,
   onAddToWatchlist,
+  layout = 'mobile',
 }: Props) {
+  const desktop = layout === 'desktop';
   const [state, setState] = useState<FormState>({ kind: 'idle' });
   const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
   const [sourceId, setSourceId] = useState<string | null>(null);
@@ -289,29 +293,39 @@ export function QuickLogForm({
               <span className="font-mono text-[10px] text-faint">USD</span>
             </div>
 
-            <label className="flex h-row items-center gap-1.5 rounded-field border border-hairline bg-input px-4 font-mono tabular-nums focus-within:border-focus focus-within:shadow-focus">
-              <span className="text-[19px] text-muted">$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={size ?? ''}
-                onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, '');
-                  setSize(digits ? Number(digits) : null);
-                }}
-                aria-label="Size in USD"
-                className="w-full bg-transparent text-[19px] text-ink outline-none"
-              />
-            </label>
+            <div className={clsx(desktop && 'flex gap-2')}>
+              <label
+                className={clsx(
+                  'flex items-center gap-1.5 rounded-field border border-hairline bg-input font-mono tabular-nums focus-within:border-focus focus-within:shadow-focus',
+                  desktop ? 'h-btn w-[140px] shrink-0 rounded-control px-3.5' : 'h-row px-4'
+                )}
+              >
+                <span className={desktop ? 'text-[17px] text-muted' : 'text-[19px] text-muted'}>$</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={size ?? ''}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, '');
+                    setSize(digits ? Number(digits) : null);
+                  }}
+                  aria-label="Size in USD"
+                  className={clsx(
+                    'w-full bg-transparent text-ink outline-none',
+                    desktop ? 'text-[17px]' : 'text-[19px]'
+                  )}
+                />
+              </label>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className={clsx('grid grid-cols-4 gap-2', desktop ? 'flex-1' : 'mt-[9px]')}>
               {sizePresets.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setSize(preset)}
                   className={clsx(
-                    'h-chip rounded-control border font-mono text-sm',
+                    'rounded-control border font-mono text-sm',
+                    desktop ? 'h-btn' : 'h-chip',
                     size === preset
                       ? 'border-edge-strong bg-hairline text-ink'
                       : 'border-hairline bg-surface text-muted'
@@ -320,6 +334,7 @@ export function QuickLogForm({
                   ${preset}
                 </button>
               ))}
+            </div>
             </div>
           </div>
 
@@ -344,14 +359,32 @@ export function QuickLogForm({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={logEntry}
-            disabled={!canLog}
-            className="h-btn rounded-control bg-cta-bg text-[15px] font-semibold text-cta-ink active:bg-cta-press disabled:bg-input disabled:text-faint"
-          >
-            {duplicate ? 'Log second entry' : 'Log entry'}
-          </button>
+          <div className={clsx(desktop && 'flex items-center gap-2.5 pt-1.5')}>
+            <button
+              type="button"
+              onClick={logEntry}
+              disabled={!canLog}
+              className={clsx(
+                'h-btn rounded-control bg-cta-bg text-[15px] font-semibold text-cta-ink active:bg-cta-press disabled:bg-input disabled:text-faint',
+                desktop ? 'w-[200px] shrink-0' : 'w-full'
+              )}
+            >
+              {duplicate ? 'Log second entry' : 'Log entry'}
+            </button>
+
+            {desktop && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onManual?.()}
+                  className="h-btn rounded-control border border-hairline bg-input px-[18px] text-[15px] font-medium"
+                >
+                  Manual entry
+                </button>
+                <span className="ml-auto font-mono text-[11px] text-faint">⌘⏎</span>
+              </>
+            )}
+          </div>
         </>
       )}
 

@@ -1,10 +1,10 @@
-import { BottomNav } from '@/components/BottomNav';
+import { AppShell } from '@/components/AppShell';
 
 /** Placeholder — Settings arrives at Build Order step 14. */
 export default function SettingsPage() {
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-page">
-      <header className="px-gutter pt-6">
+    <AppShell>
+      <header className="px-gutter pt-6 md:px-7">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
       </header>
       <div className="flex flex-1 items-center justify-center px-gutter">
@@ -12,7 +12,6 @@ export default function SettingsPage() {
           build order step 14
         </p>
       </div>
-      <BottomNav />
-    </div>
+    </AppShell>
   );
 }

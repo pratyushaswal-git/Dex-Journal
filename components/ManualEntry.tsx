@@ -49,13 +49,13 @@ function Row({
     >
       <span
         className={clsx(
-          'pl-gutter text-[11px] uppercase tracking-[0.08em]',
+          'pl-gutter text-[11px] uppercase tracking-[0.08em] md:pl-0',
           active ? 'text-muted' : 'text-faint'
         )}
       >
         {label}
       </span>
-      <span className="pr-gutter">{children}</span>
+      <span className="pr-gutter md:pr-0">{children}</span>
     </div>
   );
 }
@@ -177,8 +177,8 @@ export function ManualEntry({
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-page">
-      <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6">
+    <div className="flex min-h-0 flex-1 flex-col bg-page">
+      <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6 md:px-7">
         <span className="flex flex-col gap-[3px]">
           <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-warn">
             backfill mode
@@ -190,7 +190,9 @@ export function ManualEntry({
         </button>
       </header>
 
-      <div className="flex flex-1 flex-col overflow-y-auto">
+      {/* Desktop caps the column so the 112px labels don't strand their
+          values on the far side of a 1280px screen. */}
+      <div className="flex flex-1 flex-col overflow-y-auto md:max-w-[560px] md:px-7">
         <Row label="Token">
           <input
             value={symbol}
@@ -320,7 +322,7 @@ export function ManualEntry({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 border-t border-hairline px-gutter py-3.5">
+      <div className="flex flex-col gap-2.5 border-t border-hairline px-gutter py-3.5 md:max-w-[560px] md:px-7">
         <div className="flex items-baseline justify-between">
           <span className="text-[11px] uppercase tracking-[0.1em] text-faint">
             Computes to

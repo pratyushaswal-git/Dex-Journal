@@ -69,7 +69,7 @@ export function JournalFilters({
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-8">
       <button
         type="button"
         aria-label="Dismiss"
@@ -77,8 +77,8 @@ export function JournalFilters({
         className="absolute inset-0 bg-deep/70"
       />
 
-      <div className="relative flex max-h-[85dvh] flex-col gap-5 overflow-y-auto rounded-t-sheet border-t border-hairline bg-surface px-gutter pb-6 pt-2.5">
-        <span className="h-1 w-[38px] self-center rounded-sm bg-hairline" />
+      <div className="relative flex max-h-[85dvh] flex-col gap-5 overflow-y-auto rounded-t-sheet border-t border-hairline bg-surface md:w-full md:max-w-[420px] md:rounded-card md:border px-gutter pb-6 pt-2.5">
+        <span className="h-1 w-[38px] self-center rounded-sm bg-hairline md:hidden" />
 
         <div className="flex items-baseline justify-between">
           <span className="text-lg font-semibold">Filters</span>

@@ -18,6 +18,7 @@ import { usePrices } from '@/lib/usePrices';
 import { AppShell } from '@/components/AppShell';
 import { WatchlistRow, delta } from '@/components/WatchlistRow';
 import { WatchlistTabs } from '@/components/WatchlistTabs';
+import { WatchlistTable } from '@/components/WatchlistTable';
 import type { WatchlistEntry } from '@/lib/types';
 
 /**
@@ -196,10 +197,28 @@ export default function WatchlistPage() {
     <AppShell>
       <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6 md:items-end md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Watchlist</h1>
-        <span className="font-mono text-[11px] text-faint">
-          {activeList === null
-            ? `${list.length} watched`
-            : `${namedLists.find((l) => l.id === activeList)?.name ?? ''} · ${list.length}`}
+        <span className="flex items-center gap-3">
+          <span className="font-mono text-[11px] text-faint">
+            {activeList === null
+              ? `${list.length} watched`
+              : `${namedLists.find((l) => l.id === activeList)?.name ?? ''} · ${list.length}`}
+          </span>
+          {/* Desktop pulls the missed figure and the paste target up here;
+              the phone keeps them at the bottom, in thumb reach. */}
+          {missed && (
+            <span className="hidden font-mono text-[11px] text-faint md:inline">
+              missed at {formatUsd(missed.size)} each{' '}
+              <span className="text-muted">{formatUsd(missed.total, { signed: true })}</span>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={paste}
+            disabled={adding}
+            className="hidden h-[38px] items-center rounded-control border border-dashed border-edge px-4 text-sm text-muted disabled:opacity-50 md:flex"
+          >
+            {adding ? 'Resolving…' : 'Paste to watch'}
+          </button>
         </span>
       </header>
 
@@ -218,7 +237,28 @@ export default function WatchlistPage() {
             {activeList === null ? 'nothing watched yet' : 'this list is empty'}
           </p>
         ) : (
-          list.map((entry) => (
+          <>
+          <div className="hidden overflow-x-auto md:block">
+            <WatchlistTable
+              entries={list}
+              prices={prices}
+              lists={namedLists}
+              onLogTrade={(e: WatchlistEntry) =>
+                router.push(`/?ca=${encodeURIComponent(e.contract_address)}`)
+              }
+              onRemove={(e: WatchlistEntry) => void deleteWatchlistEntry(e.id)}
+              onMove={(e: WatchlistEntry, listId: string | null) =>
+                void putWatchlistEntry({
+                  ...e,
+                  list_id: listId,
+                  updated_at: new Date().toISOString(),
+                })
+              }
+            />
+          </div>
+
+          <div className="md:hidden">
+          {list.map((entry) => (
             <WatchlistRow
               key={entry.id}
               entry={entry}
@@ -240,11 +280,13 @@ export default function WatchlistPage() {
                 })
               }
             />
-          ))
+          ))}
+          </div>
+          </>
         )}
 
         {missed && (
-          <p className="px-gutter py-[18px] font-mono text-[11px] leading-relaxed text-faint">
+          <p className="px-gutter py-[18px] font-mono text-[11px] leading-relaxed text-faint md:hidden">
             Missed on watched:{' '}
             <span className={missed.total >= 0 ? 'text-muted' : 'text-muted'}>
               {formatUsd(missed.total, { signed: true })}
@@ -260,7 +302,7 @@ export default function WatchlistPage() {
         </p>
       )}
 
-      <div className="px-gutter pb-3.5">
+      <div className="px-gutter pb-3.5 md:hidden">
         {typing ? (
           <input
             autoFocus

@@ -132,13 +132,17 @@ export default function QuickLog() {
   // Backfill takes the whole screen — it is a different task, not a variant of
   // the log form, and the design gives it its own header.
   if (manualAddress !== null) {
+    // Inside the shell, so desktop keeps its sidebar rather than dropping the
+    // user into a screen with no way out but Cancel.
     return (
-      <ManualEntry
-        sources={sources ?? []}
-        initialAddress={manualAddress || undefined}
-        onCancel={() => setManualAddress(null)}
-        onSaved={() => setManualAddress(null)}
-      />
+      <AppShell>
+        <ManualEntry
+          sources={sources ?? []}
+          initialAddress={manualAddress || undefined}
+          onCancel={() => setManualAddress(null)}
+          onSaved={() => setManualAddress(null)}
+        />
+      </AppShell>
     );
   }
 

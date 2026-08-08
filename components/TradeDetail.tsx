@@ -94,8 +94,9 @@ export function TradeDetail({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-page">
-      <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-page md:grid md:place-items-center md:bg-deep/70 md:p-8">
+      <div className="w-full md:max-w-[520px] md:overflow-hidden md:rounded-card md:border md:border-hairline md:bg-page">
+      <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6 md:pt-5">
         <button type="button" onClick={onClose} className="text-sm text-muted">
           ← Journal
         </button>
@@ -200,6 +201,7 @@ export function TradeDetail({
             className="w-full bg-transparent text-right font-sans text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </Row>
+      </div>
       </div>
     </div>
   );

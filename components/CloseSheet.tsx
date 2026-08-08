@@ -59,7 +59,7 @@ export function CloseSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-8">
       <button
         type="button"
         aria-label="Dismiss"
@@ -67,8 +67,8 @@ export function CloseSheet({
         className="absolute inset-0 bg-deep/70"
       />
 
-      <div className="relative flex flex-col gap-[18px] rounded-t-sheet border-t border-hairline bg-surface px-gutter pb-7 pt-2.5">
-        <span className="h-1 w-[38px] self-center rounded-sm bg-hairline" />
+      <div className="relative flex flex-col gap-[18px] rounded-t-sheet border-t border-hairline bg-surface md:w-full md:max-w-[420px] md:rounded-card md:border px-gutter pb-7 pt-2.5">
+        <span className="h-1 w-[38px] self-center rounded-sm bg-hairline md:hidden" />
 
         <div className="flex items-start justify-between">
           <span className="flex flex-col gap-1.5">

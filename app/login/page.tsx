@@ -32,6 +32,8 @@ export default function LoginPage() {
   const [pressed, setPressed] = useState<string | null>(null);
 
   const locked = status.kind === 'locked';
+  const checking = status.kind === 'checking';
+  const busy = locked || checking;
 
   const submit = useCallback(
     async (value: string) => {
@@ -70,7 +72,7 @@ export default function LoginPage() {
 
   const press = useCallback(
     (digit: string) => {
-      if (locked || status.kind === 'checking') return;
+      if (busy) return;
       setPin((current) => {
         if (current.length >= PIN_LENGTH) return current;
         const next = current + digit;
@@ -78,7 +80,7 @@ export default function LoginPage() {
         return next;
       });
     },
-    [locked, status.kind, submit]
+    [busy, submit]
   );
 
   const backspace = useCallback(() => {
@@ -113,22 +115,26 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-[100dvh] flex-col bg-page">
-      <div className="flex flex-1 flex-col items-center justify-center gap-[26px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[26px] md:gap-[34px]">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-faint">
           DEX Journal
         </span>
 
-        <div className="flex gap-4" role="status" aria-label={`${pin.length} of ${PIN_LENGTH} digits entered`}>
+        <div className="flex gap-4 md:gap-[18px]" role="status" aria-label={`${pin.length} of ${PIN_LENGTH} digits entered`}>
           {Array.from({ length: PIN_LENGTH }).map((_, index) => (
             <span
               key={index}
               className={clsx(
-                'h-[11px] w-[11px] rounded-full',
+                'rounded-full transition-opacity',
+                'h-[11px] w-[11px] md:h-3 md:w-3',
                 index < pin.length
                   ? 'bg-cta-bg'
-                  : index === pin.length
+                  : index === pin.length && !checking
                     ? 'bg-edge'
-                    : 'bg-hairline'
+                    : 'bg-hairline',
+                // A four-digit PIN submits itself, so without this the tap
+                // that completes it produces no visible response at all.
+                checking && 'animate-pulse'
               )}
             />
           ))}
@@ -141,6 +147,7 @@ export default function LoginPage() {
             status.kind === 'locked' || status.kind === 'error' ? 'text-warn' : 'text-faint'
           )}
         >
+          {checking && 'checking…'}
           {status.kind === 'wrong' &&
             `wrong PIN · ${status.attemptsRemaining} ${status.attemptsRemaining === 1 ? 'try' : 'tries'} left`}
           {status.kind === 'locked' && `locked · ${status.retryAfterSeconds}s`}
@@ -148,18 +155,19 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-[14px] px-[34px] pb-10">
+      {/* Desktop centres a fixed 3 × 84px pad rather than stretching it. */}
+      <div className="grid grid-cols-3 gap-[14px] px-[34px] pb-10 md:mx-auto md:grid-cols-[repeat(3,84px)] md:gap-3 md:px-0 md:pb-16">
         {KEYS.map((key) => (
           <button
             key={key}
             type="button"
-            disabled={locked}
+            disabled={busy}
             onPointerDown={() => setPressed(key)}
             onPointerUp={() => setPressed(null)}
             onPointerLeave={() => setPressed(null)}
             onClick={() => press(key)}
             className={clsx(
-              'h-[66px] rounded-field border font-mono text-[26px] disabled:opacity-40',
+              'h-[66px] rounded-field border font-mono text-[26px] disabled:opacity-40 md:h-[60px] md:text-[22px]',
               pressed === key
                 ? 'border-edge-strong bg-hairline'
                 : 'border-hairline bg-surface'
@@ -170,19 +178,19 @@ export default function LoginPage() {
         ))}
 
         {/* Biometric unlock is designed but not built — see the backlog. */}
-        <span className="flex h-[66px] items-center justify-center font-mono text-xs text-faint opacity-40">
+        <span className="flex h-[66px] items-center justify-center font-mono text-xs text-faint opacity-40 md:h-[60px]">
           face id
         </span>
 
         <button
           type="button"
-          disabled={locked}
+          disabled={busy}
           onPointerDown={() => setPressed('0')}
           onPointerUp={() => setPressed(null)}
           onPointerLeave={() => setPressed(null)}
           onClick={() => press('0')}
           className={clsx(
-            'h-[66px] rounded-field border font-mono text-[26px] disabled:opacity-40',
+            'h-[66px] rounded-field border font-mono text-[26px] disabled:opacity-40 md:h-[60px] md:text-[22px]',
             pressed === '0' ? 'border-edge-strong bg-hairline' : 'border-hairline bg-surface'
           )}
         >
@@ -193,7 +201,7 @@ export default function LoginPage() {
           type="button"
           onClick={backspace}
           aria-label="Delete"
-          className="flex h-[66px] items-center justify-center font-mono text-xl text-faint"
+          className="flex h-[66px] items-center justify-center font-mono text-xl text-faint md:h-[60px]"
         >
           ⌫
         </button>

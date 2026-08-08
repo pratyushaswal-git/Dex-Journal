@@ -19,8 +19,8 @@ export function Section({
     <>
       <div
         className={clsx(
-          'flex items-baseline justify-between px-gutter pb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint md:px-7',
-          first ? 'pt-[18px]' : 'pt-[22px]'
+          'flex items-baseline justify-between px-gutter pb-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-faint md:px-0',
+          first ? 'pt-[18px] md:pt-0' : 'pt-[22px] md:pt-6'
         )}
       >
         <span>{title}</span>
@@ -45,7 +45,7 @@ export function Row({
   return (
     <div
       className={clsx(
-        'grid grid-cols-[1fr_auto] items-center gap-4 border-t border-rule px-gutter md:px-7',
+        'grid grid-cols-[1fr_auto] items-center gap-4 border-t border-rule px-gutter md:px-0',
         tall ? 'h-16' : 'h-row',
         muted && 'opacity-60'
       )}
@@ -59,7 +59,7 @@ export function Row({
 /** Caption under a row — 11px mono, never a full row of its own. */
 export function Caption({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-gutter pt-2.5 font-mono text-[11px] text-faint md:px-7">{children}</p>
+    <p className="px-gutter pt-2.5 font-mono text-[11px] text-faint md:px-0">{children}</p>
   );
 }
 

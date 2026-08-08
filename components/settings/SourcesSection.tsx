@@ -107,7 +107,7 @@ export function SourcesSection({
       }
     >
       {mode.kind === 'adding' && (
-        <div className="flex gap-2 border-t border-rule px-gutter py-2.5 md:px-7">
+        <div className="flex gap-2 border-t border-rule px-gutter py-2.5 md:px-0">
           <input
             autoFocus
             value={draft}
@@ -136,7 +136,7 @@ export function SourcesSection({
 
         if (mode.kind === 'renaming' && mode.id === source.id) {
           return (
-            <div key={source.id} className="flex gap-2 border-t border-rule px-gutter py-2.5 md:px-7">
+            <div key={source.id} className="flex gap-2 border-t border-rule px-gutter py-2.5 md:px-0">
               <input
                 autoFocus
                 value={draft}
@@ -161,7 +161,7 @@ export function SourcesSection({
 
         if (mode.kind === 'merging' && mode.id === source.id) {
           return (
-            <div key={source.id} className="flex items-center gap-2 border-t border-rule px-gutter py-2.5 md:px-7">
+            <div key={source.id} className="flex items-center gap-2 border-t border-rule px-gutter py-2.5 md:px-0">
               <span className="text-[15px]">{source.name} →</span>
               <select
                 autoFocus
@@ -196,7 +196,7 @@ export function SourcesSection({
           <div
             key={source.id}
             className={clsx(
-              'grid grid-cols-[1fr_auto_auto] items-center gap-3.5 border-t border-rule px-gutter md:px-7',
+              'grid grid-cols-[1fr_auto_auto] items-center gap-3.5 border-t border-rule px-gutter md:px-0',
               'h-row-backfill',
               archived && 'opacity-60'
             )}

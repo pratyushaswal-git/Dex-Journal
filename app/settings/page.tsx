@@ -114,7 +114,13 @@ export default function SettingsPage() {
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto pb-8">
+      {/*
+       * Desktop is two columns and does not scroll — the design's own note.
+       * Each column supplies the horizontal padding, which is why the rows
+       * drop theirs at md.
+       */}
+      <div className="flex-1 overflow-y-auto pb-8 md:grid md:grid-cols-2 md:overflow-visible md:pb-0">
+        <div className="md:border-r md:border-hairline md:px-7 md:py-[22px]">
         {/* ---- Access ---- */}
         <Section title="Access" first>
           <Row label="PIN">
@@ -131,7 +137,7 @@ export default function SettingsPage() {
           </Row>
 
           {pinOpen && (
-            <div className="flex flex-col gap-2 border-t border-rule px-gutter py-3 md:px-7">
+            <div className="flex flex-col gap-2 border-t border-rule px-gutter py-3 md:px-0">
               <div className="flex gap-2">
                 <input
                   type="password"
@@ -255,9 +261,12 @@ export default function SettingsPage() {
           <Caption>changing these re-derives every trading day in the journal</Caption>
         </Section>
 
+        </div>
+
+        <div className="md:px-7 md:py-[22px]">
         {/* ---- Size presets ---- */}
         <Section title="Size presets">
-          <div className="flex gap-2 border-t border-rule px-gutter pb-1.5 pt-3.5 md:px-7">
+          <div className="flex gap-2 border-t border-rule px-gutter pb-1.5 pt-3.5 md:px-0">
             {settings.sizePresets.map((preset, index) =>
               editingPreset === index ? (
                 <input
@@ -331,7 +340,7 @@ export default function SettingsPage() {
           {syncState?.lastError && <Caption>last error · {syncState.lastError}</Caption>}
         </Section>
 
-        <p className="px-gutter pt-6 font-mono text-[11px] leading-relaxed text-faint md:px-7">
+        <p className="px-gutter pt-6 font-mono text-[11px] leading-relaxed text-faint md:px-0">
           P&amp;L is gross. Priority fees, slippage and platform fees are not deducted.
         </p>
 
@@ -339,11 +348,12 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => void saveSettings({ sizePresets: DEFAULT_SETTINGS.sizePresets })}
-            className="px-gutter pt-3 font-mono text-[11px] text-muted underline underline-offset-2 md:px-7"
+            className="px-gutter pt-3 text-left font-mono text-[11px] text-muted underline underline-offset-2 md:px-0"
           >
             reset presets
           </button>
         )}
+        </div>
       </div>
     </AppShell>
   );

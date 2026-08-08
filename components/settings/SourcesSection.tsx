@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Row, Section } from '@/components/settings/Rows';
+import { SourceRowsSkeleton } from '@/components/Skeleton';
 import { putSource, putTrade } from '@/lib/outbox';
 import type { Source, Trade } from '@/lib/types';
 
@@ -24,9 +25,12 @@ type Mode =
 export function SourcesSection({
   sources,
   trades,
+  loading,
 }: {
   sources: Source[];
   trades: Trade[];
+  /** True until the local mirror has been read — an empty list is not a fact yet. */
+  loading?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [draft, setDraft] = useState('');
@@ -130,7 +134,9 @@ export function SourcesSection({
         </div>
       )}
 
-      {sources.map((source) => {
+      {loading && <SourceRowsSkeleton />}
+
+      {(loading ? [] : sources).map((source) => {
         const archived = !source.active;
         const count = countFor(source.id);
 

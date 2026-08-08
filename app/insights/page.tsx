@@ -3,6 +3,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { AppShell } from '@/components/AppShell';
+import { Bar } from '@/components/Skeleton';
+import { useLoading } from '@/lib/useLoading';
 
 /**
  * Insights — deferred, deliberately.
@@ -33,6 +35,7 @@ export default function InsightsPage() {
     undefined
   );
 
+  const loading = useLoading(settled);
   const count = settled ?? 0;
   const remaining = Math.max(THRESHOLD - count, 0);
 
@@ -41,7 +44,7 @@ export default function InsightsPage() {
       <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6 md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Insights</h1>
         <span className="font-mono text-[11px] text-faint">
-          {count} settled
+          {loading ? '—' : count} settled
         </span>
       </header>
 
@@ -56,12 +59,22 @@ export default function InsightsPage() {
           </p>
         </div>
 
-        {/* The same suppression chip the panels themselves will use. */}
-        <span className="rounded-meta border border-hairline px-2 py-1 font-mono text-xs text-muted">
-          {remaining > 0
-            ? `Need ${remaining} more ${remaining === 1 ? 'trade' : 'trades'}`
-            : 'Enough history — panels next'}
-        </span>
+        {/*
+         * The same suppression chip the panels themselves will use. It states
+         * a count, so it waits for one — "Need 30 more trades" printed over an
+         * unread database is a number nobody checked.
+         */}
+        {loading ? (
+          <span className="flex items-center rounded-meta border border-hairline px-2 py-1">
+            <Bar w="118px" h={12} dim />
+          </span>
+        ) : (
+          <span className="rounded-meta border border-hairline px-2 py-1 font-mono text-xs text-muted">
+            {remaining > 0
+              ? `Need ${remaining} more ${remaining === 1 ? 'trade' : 'trades'}`
+              : 'Enough history — panels next'}
+          </span>
+        )}
 
         <div className="flex flex-col items-center gap-2.5 border-t border-rule pt-6">
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">

@@ -10,6 +10,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { AppShell } from '@/components/AppShell';
 import { Caption, Row, RowValue, Section } from '@/components/settings/Rows';
 import { SourcesSection } from '@/components/settings/SourcesSection';
+import { useLoading } from '@/lib/useLoading';
 import type { ThemeChoice } from '@/lib/theme';
 
 /**
@@ -60,6 +61,7 @@ export default function SettingsPage() {
     undefined
   );
   const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
+  const sourcesLoading = useLoading(sources);
 
   useEffect(() => subscribeToSync(setSyncState), []);
 
@@ -302,7 +304,11 @@ export default function SettingsPage() {
         </Section>
 
         {/* ---- Sources ---- */}
-        <SourcesSection sources={orderedSources} trades={trades ?? []} />
+        <SourcesSection
+          sources={orderedSources}
+          trades={trades ?? []}
+          loading={sourcesLoading}
+        />
 
         {/* ---- Sync ---- */}
         <Section title="Sync">

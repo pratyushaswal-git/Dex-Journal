@@ -3,6 +3,8 @@
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
 import { useTickWash } from '@/components/OpenPositions';
+import { EmptyState } from '@/components/EmptyState';
+import { DesktopPositionRowSkeleton } from '@/components/Skeleton';
 import { formatDuration, formatMcap, formatUsd } from '@/lib/format';
 import { holdMins, liveMultiple, pnlUsd } from '@/lib/metrics';
 import type { PriceMap } from '@/lib/usePrices';
@@ -122,29 +124,38 @@ export function DesktopPositions({
   settledToday,
   prices,
   sources,
+  loading,
   onClose,
 }: {
   open: Trade[];
   settledToday: Trade[];
   prices: PriceMap;
   sources: Source[];
+  loading?: boolean;
   onClose: (trade: Trade) => void;
 }) {
   return (
     <>
       <div className="flex items-baseline justify-between border-b border-hairline px-7 pb-3 pt-[22px]">
         <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
-          Open · {open.length}
+          Open · {loading ? '—' : open.length}
         </span>
         <span className="font-mono text-[11px] tabular-nums text-faint">
           refresh 30s · click a row to close
         </span>
       </div>
 
-      {open.length === 0 ? (
-        <p className="px-7 py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-          nothing open
-        </p>
+      {loading ? (
+        <div aria-hidden>
+          {[0, 1, 2].map((row) => (
+            <DesktopPositionRowSkeleton key={row} columns={DESKTOP_COLS} />
+          ))}
+        </div>
+      ) : open.length === 0 ? (
+        <EmptyState
+          title="No open positions"
+          body="Log a trade and it appears here, repricing every 30 seconds. Click a row to close it."
+        />
       ) : (
         open.map((trade) => (
           <DesktopRow

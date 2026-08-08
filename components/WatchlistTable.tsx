@@ -14,7 +14,8 @@ import type { WatchlistEntry, WatchlistList } from '@/lib/types';
  * exists.
  */
 
-const COLS = '1fr 70px 104px 118px 104px 118px 118px 190px';
+/** Exported so the loading skeleton can stand in the same eight columns. */
+export const COLS = '1fr 70px 104px 118px 104px 118px 118px 190px';
 
 function ageLabel(createdAt: string): string {
   return `${formatDuration((Date.now() - new Date(createdAt).getTime()) / 60_000)} ago`;

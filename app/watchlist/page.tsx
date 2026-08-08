@@ -18,7 +18,10 @@ import { usePrices } from '@/lib/usePrices';
 import { AppShell } from '@/components/AppShell';
 import { WatchlistRow, delta } from '@/components/WatchlistRow';
 import { WatchlistTabs } from '@/components/WatchlistTabs';
-import { WatchlistTable } from '@/components/WatchlistTable';
+import { COLS, WatchlistTable } from '@/components/WatchlistTable';
+import { EmptyState } from '@/components/EmptyState';
+import { WatchlistRowSkeleton, WatchlistRowsSkeleton } from '@/components/Skeleton';
+import { useLoading } from '@/lib/useLoading';
 import type { WatchlistEntry } from '@/lib/types';
 
 /**
@@ -49,6 +52,7 @@ export default function WatchlistPage() {
 
   const all = useMemo(() => entries ?? [], [entries]);
   const namedLists = useMemo(() => lists ?? [], [lists]);
+  const loading = useLoading(entries);
   const defaultList = useMemo(
     () => namedLists.find((l) => l.is_default) ?? null,
     [namedLists]
@@ -199,9 +203,11 @@ export default function WatchlistPage() {
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Watchlist</h1>
         <span className="flex items-center gap-3">
           <span className="font-mono text-[11px] text-faint">
-            {activeList === null
-              ? `${list.length} watched`
-              : `${namedLists.find((l) => l.id === activeList)?.name ?? ''} · ${list.length}`}
+            {loading
+              ? '— watched'
+              : activeList === null
+                ? `${list.length} watched`
+                : `${namedLists.find((l) => l.id === activeList)?.name ?? ''} · ${list.length}`}
           </span>
           {/* Desktop pulls the missed figure and the paste target up here;
               the phone keeps them at the bottom, in thumb reach. */}
@@ -232,10 +238,35 @@ export default function WatchlistPage() {
       />
 
       <div className="flex-1">
-        {list.length === 0 ? (
-          <p className="px-gutter py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-            {activeList === null ? 'nothing watched yet' : 'this list is empty'}
-          </p>
+        {loading ? (
+          <>
+            <div className="hidden md:block" aria-hidden>
+              <WatchlistRowsSkeleton columns={COLS} />
+            </div>
+            <div className="md:hidden" aria-hidden>
+              {[0, 1, 2].map((row) => (
+                <WatchlistRowSkeleton key={row} />
+              ))}
+            </div>
+          </>
+        ) : list.length === 0 ? (
+          /*
+           * Neither of these carries an action: a paste target is already on
+           * screen at both widths — bottom of the phone, beside the title on
+           * desktop — and a second button for the same thing would just be a
+           * second thing to read.
+           */
+          activeList === null ? (
+            <EmptyState
+              title="Nothing watched yet"
+              body="Paste a contract address to track a token you didn't buy. The list keeps what it was worth then, and shows what it would have returned since."
+            />
+          ) : (
+            <EmptyState
+              title={`${namedLists.find((l) => l.id === activeList)?.name ?? 'This list'} is empty`}
+              body="Anything you add while this list is selected is filed here. You can also move an entry in from another list."
+            />
+          )
         ) : (
           <>
           <div className="hidden overflow-x-auto md:block">

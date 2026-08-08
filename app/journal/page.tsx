@@ -21,8 +21,11 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { DayPnlStrip } from '@/components/DayPnlStrip';
 import { JournalFilters } from '@/components/JournalFilters';
-import { TradeCard, TradeTable } from '@/components/TradeRows';
+import { COLUMNS, TradeCard, TradeTable } from '@/components/TradeRows';
 import { TradeDetail } from '@/components/TradeDetail';
+import { EmptyState } from '@/components/EmptyState';
+import { JournalSkeleton, TradeRowsSkeleton } from '@/components/Skeleton';
+import { useLoading } from '@/lib/useLoading';
 import type { Trade } from '@/lib/types';
 
 /**
@@ -40,6 +43,9 @@ export default function JournalPage() {
   const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
   const sources = useLiveQuery(() => db.sources.toArray(), [], undefined);
   const all = useMemo(() => trades ?? [], [trades]);
+  // undefined means "not read yet", [] means "there are none" — the summary
+  // bar and the list below say different things for each.
+  const loading = useLoading(trades);
 
   // Read filter state out of the URL on mount. Done here rather than with
   // useSearchParams, which would force a Suspense bailout and drop the page
@@ -100,24 +106,46 @@ export default function JournalPage() {
         </button>
       </header>
 
-      <DayPnlStrip
-        days={days}
-        selected={filters.day}
-        onSelect={(day) => updateFilters({ ...filters, day })}
-      />
+      {/*
+       * While loading, the strip is a flat axis of zeros — which would read as
+       * "no P&L on any of these days" rather than "not read yet". Dimming it
+       * and taking it out of reach says the second thing without building a
+       * second version of the chart.
+       */}
+      <div
+        aria-hidden={loading || undefined}
+        className={clsx(loading && 'pointer-events-none opacity-40')}
+      >
+        <DayPnlStrip
+          days={days}
+          selected={filters.day}
+          onSelect={(day) => updateFilters({ ...filters, day })}
+        />
+      </div>
 
       <div className="grid grid-cols-4 gap-2 border-b border-hairline bg-sunken px-gutter py-3 font-mono tabular-nums md:px-7">
+        {/*
+         * While loading these are dashes, not zeros. A summary bar reading
+         * "0 trades · P&L $0" is a claim about the data, and it would be wrong
+         * for as long as the read takes.
+         */}
         {[
-          ['Trades', String(summary.count), ''],
-          ['Win rate', formatPercent(summary.winRate), ''],
+          ['Trades', loading ? '—' : String(summary.count), ''],
+          ['Win rate', loading ? '—' : formatPercent(summary.winRate), ''],
           [
             'P&L',
-            formatUsd(summary.netPnl, { signed: summary.netPnl !== 0 }),
-            summary.netPnl > 0 ? 'text-win' : summary.netPnl < 0 ? 'text-loss' : '',
+            loading ? '—' : formatUsd(summary.netPnl, { signed: summary.netPnl !== 0 }),
+            loading
+              ? ''
+              : summary.netPnl > 0
+                ? 'text-win'
+                : summary.netPnl < 0
+                  ? 'text-loss'
+                  : '',
           ],
           [
             'Avg mult',
-            summary.avgMultiple === null
+            loading || summary.avgMultiple === null
               ? '—'
               : `${summary.avgMultiple >= 1 ? '+' : '−'}${summary.avgMultiple.toFixed(2)}x`,
             '',
@@ -133,10 +161,47 @@ export default function JournalPage() {
       </div>
 
       <div className="flex-1">
-        {filtered.length === 0 ? (
-          <p className="px-gutter py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-            {all.length === 0 ? 'no trades yet' : 'nothing matches these filters'}
-          </p>
+        {loading ? (
+          <>
+            <div className="md:hidden">
+              <JournalSkeleton />
+            </div>
+            <div className="hidden px-7 pt-2 md:block" aria-hidden>
+              <div className="min-w-[890px]">
+                <div
+                  style={{ gridTemplateColumns: COLUMNS }}
+                  className="grid h-[34px] items-center border-b border-hairline text-[10px] uppercase tracking-[0.1em] text-faint"
+                >
+                  {['Date · time', 'Ticker', 'Chain', 'Source'].map((head) => (
+                    <span key={head}>{head}</span>
+                  ))}
+                  {['Size', 'Entry', 'Exit', 'Multiple', 'P&L', 'Held'].map((head) => (
+                    <span key={head} className="text-right">
+                      {head}
+                    </span>
+                  ))}
+                </div>
+                <TradeRowsSkeleton columns={COLUMNS} />
+              </div>
+            </div>
+          </>
+        ) : filtered.length === 0 ? (
+          all.length === 0 ? (
+            <EmptyState
+              title="No trades yet"
+              body="Every trade you log lands here, grouped by trading day, with a P&L bar for each."
+              action={{ label: 'log a trade →', href: '/' }}
+            />
+          ) : (
+            <EmptyState
+              title="Nothing matches these filters"
+              body={`${all.length} ${all.length === 1 ? 'trade is' : 'trades are'} hidden by the ${activeCount} ${activeCount === 1 ? 'filter' : 'filters'} you have on.`}
+              action={{
+                label: 'clear filters',
+                onClick: () => updateFilters(DEFAULT_FILTERS),
+              }}
+            />
+          )
         ) : (
           <>
             {/* Mobile: stacked cards, grouped by trading day. */}

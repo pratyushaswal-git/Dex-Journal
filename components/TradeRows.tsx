@@ -106,7 +106,8 @@ export function TradeCard({
 
 /* ----------------------------- desktop table ----------------------------- */
 
-const COLUMNS = '130px 96px 60px 88px 74px 84px 84px 100px 90px 84px';
+/** Exported so the loading skeleton can stand in the same ten columns. */
+export const COLUMNS = '130px 96px 60px 88px 74px 84px 84px 100px 90px 84px';
 
 export function TradeTable({
   trades,

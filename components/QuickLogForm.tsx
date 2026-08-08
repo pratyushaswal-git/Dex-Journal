@@ -206,20 +206,24 @@ export function QuickLogForm({
             Paste contract address
           </button>
           <p className="text-center font-mono text-[10px] tracking-[0.04em] text-faint">
-            reads clipboard ·{' '}
-            {/*
-             * The caption stays 10px per the design, but a 15px-tall target is
-             * a third of the 44px minimum. The pseudo-element grows the hit
-             * area to 44px without moving a pixel of layout.
-             */}
-            <button
-              type="button"
-              onClick={() => onManual?.()}
-              className="relative underline underline-offset-2 after:absolute after:-inset-x-4 after:-inset-y-[15px] after:content-['']"
-            >
-              manual entry ↓
-            </button>
+            reads clipboard
           </p>
+          {/*
+           * The design draws this as the tail of the caption. An invisible
+           * pseudo-element hit area obeyed the 44px rule on paper but read as
+           * plain text — nothing said "tap me", there was no press feedback,
+           * and the invisible box overhung the paste target above it, so taps
+           * meant for the bottom of that button opened backfill instead. It is
+           * now a real 44px control: same mono type, quiet border, visible
+           * press state, and no overlap with anything.
+           */}
+          <button
+            type="button"
+            onClick={() => onManual?.()}
+            className="mx-auto flex h-chip items-center rounded-control border border-hairline px-5 font-mono text-[11px] tracking-[0.04em] text-muted active:bg-sunken active:text-ink"
+          >
+            manual entry ↓
+          </button>
         </div>
       ) : state.kind === 'typing' ? (
         <input

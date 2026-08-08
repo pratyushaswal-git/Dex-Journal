@@ -12,6 +12,7 @@ import { putWatchlistEntry } from '@/lib/outbox';
 import { AppShell } from '@/components/AppShell';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
+import { useLoading } from '@/lib/useLoading';
 import dynamic from 'next/dynamic';
 import type { Trade } from '@/lib/types';
 import clsx from 'clsx';
@@ -90,6 +91,9 @@ export default function QuickLog() {
   );
 
   const all = useMemo(() => trades ?? [], [trades]);
+  // The header states today's figures as fact, so it must not state them
+  // before the read has happened — "$0" and "not read yet" are different.
+  const loading = useLoading(trades);
 
   const today = useMemo(
     () => summarise(todaysTrades(all, settings.timezone, settings.rolloverHour)),
@@ -162,14 +166,16 @@ export default function QuickLog() {
             <span className="font-sans text-[9px] uppercase tracking-[0.14em] text-faint">
               Deployed
             </span>
-            <span className="text-base">{formatUsd(today.deployedUsd)}</span>
+            <span className="text-base">
+              {loading ? '—' : formatUsd(today.deployedUsd)}
+            </span>
           </span>
           <span className="flex flex-col items-end gap-[3px] md:gap-1">
             <span className="font-sans text-[9px] uppercase tracking-[0.16em] text-faint md:tracking-[0.14em]">
               Today
             </span>
-            <span className={clsx('text-lg md:text-xl', pnlTone)}>
-              {formatUsd(today.netPnl, { signed: today.netPnl !== 0 })}
+            <span className={clsx('text-lg md:text-xl', loading ? 'text-faint' : pnlTone)}>
+              {loading ? '—' : formatUsd(today.netPnl, { signed: today.netPnl !== 0 })}
             </span>
           </span>
         </span>
@@ -195,6 +201,7 @@ export default function QuickLog() {
             settledToday={settledToday}
             prices={prices}
             sources={sources ?? []}
+            loading={loading}
             onClose={setClosing}
           />
         </div>
@@ -207,16 +214,17 @@ export default function QuickLog() {
         <div className="flex flex-1 flex-col justify-center px-gutter">
           <div className="flex flex-col gap-2.5 opacity-85">
             <div className="flex justify-between border-b border-rule pb-[9px] font-mono text-xs tabular-nums text-faint">
-              <span>{today.count} logged today</span>
+              <span>{loading ? '—' : today.count} logged today</span>
               <span>
-                {today.openCount} open · {formatUsd(today.deployedUsd)} deployed
+                {loading ? '—' : today.openCount} open ·{' '}
+                {loading ? '—' : formatUsd(today.deployedUsd)} deployed
               </span>
             </div>
             <div className="flex justify-between font-mono text-xs tabular-nums text-faint">
-              <span>win rate {formatPercent(today.winRate)}</span>
+              <span>win rate {loading ? '—' : formatPercent(today.winRate)}</span>
               <span>
                 avg{' '}
-                {today.avgMultiple === null
+                {loading || today.avgMultiple === null
                   ? '—'
                   : `${today.avgMultiple >= 1 ? '+' : '−'}${today.avgMultiple.toFixed(2)}x`}
               </span>

@@ -22,12 +22,20 @@ export type PinResult =
 type AttemptRow = {
   failed_count: number;
   locked_until: string | null;
+  /** Set from the app; overrides APP_PIN_HASH once present. */
+  pin_hash: string | null;
 };
 
 async function readAttempts(): Promise<AttemptRow> {
   const { data, error } = await supabaseAdmin()
     .from('auth_attempts')
-    .select('failed_count, locked_until')
+    /*
+     * `*` rather than a named list on purpose: naming pin_hash would make this
+     * query fail outright on a deployment where migration 0006 has not run
+     * yet, and readAttempts throws — which would lock the app out of itself.
+     * With `*`, a missing column is simply undefined and the env var carries on.
+     */
+    .select('*')
     .eq('id', 1)
     .maybeSingle();
 
@@ -38,7 +46,11 @@ async function readAttempts(): Promise<AttemptRow> {
     throw new Error(`auth_attempts unavailable (run migration 0002): ${error.message}`);
   }
 
-  return data ?? { failed_count: 0, locked_until: null };
+  return {
+    failed_count: data?.failed_count ?? 0,
+    locked_until: data?.locked_until ?? null,
+    pin_hash: data?.pin_hash ?? null,
+  };
 }
 
 async function writeAttempts(row: Partial<AttemptRow> & Record<string, unknown>) {
@@ -56,7 +68,14 @@ function lockDuration(failedCount: number): number {
 const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 export async function verifyPin(pin: string): Promise<PinResult> {
-  const hash = process.env.APP_PIN_HASH;
+  const attempts = await readAttempts();
+
+  /*
+   * The database wins once a PIN has been set from the app. APP_PIN_HASH stays
+   * as the bootstrap, so a fresh deploy can always get in — otherwise setting
+   * the first PIN would need a login that nothing could satisfy.
+   */
+  const hash = attempts.pin_hash ?? process.env.APP_PIN_HASH;
   if (!hash) return { ok: false, reason: 'not_configured' };
 
   // A malformed hash is a configuration fault, not a wrong PIN, and must not
@@ -64,8 +83,6 @@ export async function verifyPin(pin: string): Promise<PinResult> {
   // silently truncates it, which otherwise presents as "incorrect PIN" forever
   // no matter what you type.
   if (!BCRYPT_HASH.test(hash)) return { ok: false, reason: 'bad_hash' };
-
-  const attempts = await readAttempts();
 
   if (attempts.locked_until) {
     const remainingMs = new Date(attempts.locked_until).getTime() - Date.now();
@@ -107,4 +124,21 @@ export async function verifyPin(pin: string): Promise<PinResult> {
   }
 
   return { ok: false, reason: 'wrong', attemptsRemaining: FREE_ATTEMPTS - failedCount };
+}
+
+/** 4–10 digits. Matches what the pad can enter. */
+export const PIN_PATTERN = /^\d{4,10}$/;
+
+/**
+ * Writes a new PIN. The caller must have already proved the current one
+ * through verifyPin, which is also what keeps the lockout on this path —
+ * otherwise the change endpoint would be an unlimited oracle for guessing.
+ */
+export async function setPin(pin: string): Promise<void> {
+  if (!PIN_PATTERN.test(pin)) throw new Error('PIN must be 4–10 digits');
+  await writeAttempts({
+    pin_hash: await bcrypt.hash(pin, 12),
+    failed_count: 0,
+    locked_until: null,
+  });
 }

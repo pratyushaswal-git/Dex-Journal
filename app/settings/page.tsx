@@ -49,6 +49,10 @@ export default function SettingsPage() {
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [editingPreset, setEditingPreset] = useState<number | null>(null);
   const [presetDraft, setPresetDraft] = useState('');
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinCurrent, setPinCurrent] = useState('');
+  const [pinNext, setPinNext] = useState('');
+  const [pinState, setPinState] = useState<'idle' | 'saving' | 'done' | string>('idle');
 
   const sources = useLiveQuery(
     () => db.sources.orderBy('name').toArray(),
@@ -67,6 +71,32 @@ export default function SettingsPage() {
       return a.name.localeCompare(b.name);
     });
   }, [sources]);
+
+  const changePin = async () => {
+    setPinState('saving');
+    try {
+      const response = await fetch('/api/pin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ current: pinCurrent, next: pinNext }),
+      });
+      const body = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        setPinState('done');
+        setPinCurrent('');
+        setPinNext('');
+        setTimeout(() => {
+          setPinOpen(false);
+          setPinState('idle');
+        }, 1400);
+      } else {
+        setPinState(body.error ?? 'Could not change the PIN');
+      }
+    } catch {
+      setPinState('No connection');
+    }
+  };
 
   const savePreset = async (index: number) => {
     const value = Number(presetDraft);
@@ -88,14 +118,62 @@ export default function SettingsPage() {
         {/* ---- Access ---- */}
         <Section title="Access" first>
           <Row label="PIN">
-            {/*
-             * The hash lives in APP_PIN_HASH, an environment variable, so it
-             * cannot be rewritten from a running app. Changing it is a local
-             * script plus a redeploy — stating that beats a button that
-             * silently fails.
-             */}
-            <RowValue>npm run set-pin</RowValue>
+            <button
+              type="button"
+              onClick={() => {
+                setPinOpen((open) => !open);
+                setPinState('idle');
+              }}
+              className="font-mono text-[13px] text-muted"
+            >
+              {pinOpen ? 'cancel' : 'change ›'}
+            </button>
           </Row>
+
+          {pinOpen && (
+            <div className="flex flex-col gap-2 border-t border-rule px-gutter py-3 md:px-7">
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  value={pinCurrent}
+                  onChange={(e) => setPinCurrent(e.target.value.replace(/\D/g, ''))}
+                  placeholder="current"
+                  aria-label="Current PIN"
+                  className="h-9 flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+                />
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  value={pinNext}
+                  onChange={(e) => setPinNext(e.target.value.replace(/\D/g, ''))}
+                  placeholder="new"
+                  aria-label="New PIN"
+                  className="h-9 flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+                />
+                <button
+                  type="button"
+                  onClick={() => void changePin()}
+                  disabled={pinCurrent.length < 4 || pinNext.length < 4 || pinState === 'saving'}
+                  className="h-9 rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink disabled:bg-input disabled:text-faint"
+                >
+                  Save
+                </button>
+              </div>
+              {pinState !== 'idle' && pinState !== 'saving' && (
+                <p
+                  className={clsx(
+                    'font-mono text-[11px]',
+                    pinState === 'done' ? 'text-win' : 'text-warn'
+                  )}
+                >
+                  {pinState === 'done' ? 'PIN changed' : pinState}
+                </p>
+              )}
+            </div>
+          )}
 
           <Row label="Biometric unlock">
             <span

@@ -65,6 +65,9 @@ const config: Config = {
         row: '52px', // open position row, input, paste target
         nav: '62px',
       },
+      minHeight: {
+        nav: '62px',
+      },
       fontFamily: {
         sans: ['var(--font-archivo)', 'system-ui', 'sans-serif'],
         mono: ['var(--font-plex-mono)', 'ui-monospace', 'monospace'],

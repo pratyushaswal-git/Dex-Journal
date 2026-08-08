@@ -26,14 +26,29 @@ export const metadata: Metadata = {
   title: 'DEX Journal',
   description: 'Every trade, ruled.',
   applicationName: 'DEX Journal',
+  manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'Journal', statusBarStyle: 'black-translucent' },
+  icons: {
+    icon: [
+      { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // The app is full-bleed on a phone; the safe-area insets are handled in CSS.
   viewportFit: 'cover',
-  themeColor: THEME_COLOR.dark,
+  // Stops the double-tap zoom that a fast tapping rhythm otherwise triggers.
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: THEME_COLOR.dark },
+    { media: '(prefers-color-scheme: light)', color: THEME_COLOR.light },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

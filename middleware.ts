@@ -41,8 +41,14 @@ export const config = {
      *   /login          — the way in
      *   /api/session    — how you get a cookie in the first place
      *   _next/*         — build output, no secrets, needed to render /login
+     *   sw.js, swe-*    — the service worker. A redirect here is fatal: the
+     *                     browser refuses to register a worker that 307s, and
+     *                     the PWA fails silently with no error anywhere.
      *   static assets   — icons, manifest, fonts
+     *
+     * None of these carry data. The boundary that matters is /api/*, which is
+     * inside the matcher and where the service role key lives.
      */
-    '/((?!login|api/session|_next/static|_next/image|favicon\\.ico|icon-|manifest\\.json|.*\\.(?:png|svg|webmanifest)$).*)',
+    '/((?!login|api/session|_next/static|_next/image|sw\\.js|swe-worker-.*\\.js|favicon\\.ico|icon-|manifest\\.json|.*\\.(?:png|svg|webmanifest)$).*)',
   ],
 };

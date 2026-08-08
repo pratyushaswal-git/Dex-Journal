@@ -54,7 +54,10 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="grid h-nav shrink-0 grid-cols-5 border-t border-hairline bg-sunken">
+    // The bar stays 62px of content; the safe-area pad sits below it, keeping
+    // the labels clear of the iOS home indicator that viewportFit:cover would
+    // otherwise let them slide under.
+    <nav className="grid min-h-nav shrink-0 grid-cols-5 border-t border-hairline bg-sunken pb-[env(safe-area-inset-bottom)]">
       {TABS.map((tab) => {
         const active = pathname === tab.href;
 

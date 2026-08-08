@@ -48,8 +48,18 @@ export function storeTheme(choice: ThemeChoice): void {
 export function applyTheme(resolved: ResolvedTheme): void {
   document.documentElement.dataset.theme = resolved;
 
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', THEME_COLOR[resolved]);
+  // The document ships two media-scoped theme-color metas so the status bar is
+  // right before any JavaScript runs. Those follow the *system*, so a pinned
+  // theme needs an override — an unscoped meta, appended last, which is the
+  // one the browser then uses.
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-pinned]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.dataset.pinned = '';
+    document.head.appendChild(meta);
+  }
+  meta.content = THEME_COLOR[resolved];
 }
 
 export function subscribeToSystemTheme(

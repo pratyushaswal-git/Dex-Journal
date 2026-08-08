@@ -12,10 +12,21 @@ import { putWatchlistEntry } from '@/lib/outbox';
 import { BottomNav } from '@/components/BottomNav';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
-import { CloseSheet } from '@/components/CloseSheet';
-import { ManualEntry } from '@/components/ManualEntry';
+import dynamic from 'next/dynamic';
 import type { Trade } from '@/lib/types';
 import clsx from 'clsx';
+
+/**
+ * Neither of these is on the path to logging a trade — the close sheet needs a
+ * tap on an open row, backfill needs a tap on the idle hint. Keeping them off
+ * the log screen's first load is the same reasoning that keeps Insights off it.
+ */
+const CloseSheet = dynamic(() =>
+  import('@/components/CloseSheet').then((m) => m.CloseSheet)
+);
+const ManualEntry = dynamic(() =>
+  import('@/components/ManualEntry').then((m) => m.ManualEntry)
+);
 
 /**
  * Quick Log.

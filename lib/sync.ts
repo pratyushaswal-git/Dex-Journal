@@ -1,6 +1,12 @@
 import { db, getMeta, setMeta, META_FIRST_SYNC_DONE, META_LAST_SYNC } from './db';
 import { dueEntries, markFailed, markSucceeded, pendingCount } from './outbox';
-import type { Source, SyncedTable, Trade, WatchlistEntry } from './types';
+import type {
+  Source,
+  SyncedTable,
+  Trade,
+  WatchlistEntry,
+  WatchlistList,
+} from './types';
 
 /**
  * Delta pull, outbox drain, backoff.
@@ -11,11 +17,18 @@ import type { Source, SyncedTable, Trade, WatchlistEntry } from './types';
  * install, which has nothing local to show and so does block.
  */
 
-const SYNC_TABLES: SyncedTable[] = ['sources', 'trades', 'watchlist'];
+// Ordered: watchlist rows reference a list, so lists land first.
+const SYNC_TABLES: SyncedTable[] = [
+  'sources',
+  'trades',
+  'watchlist_lists',
+  'watchlist',
+];
 
 const ENDPOINT: Record<SyncedTable, string> = {
   trades: '/api/trades',
   watchlist: '/api/watchlist',
+  watchlist_lists: '/api/watchlist-lists',
   sources: '/api/sources',
 };
 
@@ -52,6 +65,7 @@ async function emit(error: string | null = null): Promise<void> {
 const LOCAL_TABLE = {
   trades: () => db.trades,
   watchlist: () => db.watchlist,
+  watchlist_lists: () => db.watchlist_lists,
   sources: () => db.sources,
 } as const;
 
@@ -66,7 +80,7 @@ async function pullTable(table: SyncedTable, since: string | null): Promise<stri
   }
 
   const { rows, server_time } = (await response.json()) as {
-    rows: (Trade | WatchlistEntry | Source)[];
+    rows: (Trade | WatchlistEntry | WatchlistList | Source)[];
     server_time: string;
   };
 

@@ -7,11 +7,17 @@ import { db } from '@/lib/db';
 import { parseAddress, sameAddress } from '@/lib/address';
 import { prime } from '@/lib/clipboard';
 import { formatUsd } from '@/lib/format';
-import { deleteWatchlistEntry, putWatchlistEntry } from '@/lib/outbox';
+import {
+  deleteWatchlistEntry,
+  deleteWatchlistList,
+  putWatchlistEntry,
+  putWatchlistList,
+} from '@/lib/outbox';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
 import { BottomNav } from '@/components/BottomNav';
 import { WatchlistRow, delta } from '@/components/WatchlistRow';
+import { WatchlistTabs } from '@/components/WatchlistTabs';
 import type { WatchlistEntry } from '@/lib/types';
 
 /**
@@ -23,6 +29,8 @@ export default function WatchlistPage() {
   const router = useRouter();
   const settings = useSettings();
   const [expanded, setExpanded] = useState<string | null>(null);
+  /** null = the All chip. */
+  const [activeList, setActiveList] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +40,35 @@ export default function WatchlistPage() {
     [],
     undefined
   );
-  const list = useMemo(() => entries ?? [], [entries]);
+  const lists = useLiveQuery(
+    () => db.watchlist_lists.orderBy('created_at').toArray(),
+    [],
+    undefined
+  );
+
+  const all = useMemo(() => entries ?? [], [entries]);
+  const namedLists = useMemo(() => lists ?? [], [lists]);
+
+  // Rows written before migration 0004 have no list_id field at all, so
+  // normalise undefined to null rather than letting them fall out of both
+  // the counts and the filter.
+  const listIdOf = (entry: WatchlistEntry) => entry.list_id ?? null;
+
+  // Counts are per list, so a chip can read `Runners · 4`.
+  const counts = useMemo(() => {
+    const map = new Map<string | null, number>();
+    for (const entry of all) {
+      const key = listIdOf(entry);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [all]);
+
+  const list = useMemo(
+    () =>
+      activeList === null ? all : all.filter((e) => listIdOf(e) === activeList),
+    [all, activeList]
+  );
 
   // Shares the same 30s batched poll as open positions.
   const addresses = useMemo(() => list.map((e) => e.contract_address), [list]);
@@ -71,6 +107,7 @@ export default function WatchlistPage() {
         token_name: result.token.tokenName,
         added_mcap: result.token.mcap,
         added_price: result.token.price,
+        list_id: activeList,
         note: null,
         updated_at: now,
         deleted_at: null,
@@ -81,7 +118,39 @@ export default function WatchlistPage() {
       setAdding(false);
       setTyping(false);
     },
-    [list]
+    [list, activeList]
+  );
+
+  const createList = useCallback(async (name: string) => {
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    await putWatchlistList({
+      id,
+      name,
+      updated_at: now,
+      deleted_at: null,
+      created_at: now,
+    });
+    setActiveList(id);
+  }, []);
+
+  /**
+   * Deleting a list keeps its entries — it ungroups them. Losing watched
+   * tokens because a list was tidied away would be a bad trade.
+   */
+  const removeList = useCallback(
+    async (id: string) => {
+      for (const entry of all.filter((e) => e.list_id === id)) {
+        await putWatchlistEntry({
+          ...entry,
+          list_id: null,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      await deleteWatchlistList(id);
+      setActiveList((current) => (current === id ? null : current));
+    },
+    [all]
   );
 
   const paste = useCallback(async () => {
@@ -120,14 +189,25 @@ export default function WatchlistPage() {
       <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Watchlist</h1>
         <span className="font-mono text-[11px] text-faint">
-          {list.length} watched
+          {activeList === null
+            ? `${list.length} watched`
+            : `${namedLists.find((l) => l.id === activeList)?.name ?? ''} · ${list.length}`}
         </span>
       </header>
+
+      <WatchlistTabs
+        lists={namedLists}
+        counts={counts}
+        selected={activeList}
+        onSelect={setActiveList}
+        onCreate={(name) => void createList(name)}
+        onDelete={(id) => void removeList(id)}
+      />
 
       <div className="flex-1">
         {list.length === 0 ? (
           <p className="px-gutter py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-            nothing watched yet
+            {activeList === null ? 'nothing watched yet' : 'this list is empty'}
           </p>
         ) : (
           list.map((entry) => (
@@ -135,6 +215,7 @@ export default function WatchlistPage() {
               key={entry.id}
               entry={entry}
               live={prices.get(entry.contract_address)}
+              lists={namedLists}
               expanded={expanded === entry.id}
               onToggle={() => setExpanded(expanded === entry.id ? null : entry.id)}
               onLogTrade={(e: WatchlistEntry) =>
@@ -143,6 +224,13 @@ export default function WatchlistPage() {
                 router.push(`/?ca=${encodeURIComponent(e.contract_address)}`)
               }
               onRemove={(e: WatchlistEntry) => void deleteWatchlistEntry(e.id)}
+              onMove={(e: WatchlistEntry, listId: string | null) =>
+                void putWatchlistEntry({
+                  ...e,
+                  list_id: listId,
+                  updated_at: new Date().toISOString(),
+                })
+              }
             />
           ))
         )}

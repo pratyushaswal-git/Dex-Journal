@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { chainLabel } from '@/components/TradeRows';
 import { formatMcap, formatPrice, formatPercent, formatDuration } from '@/lib/format';
 import type { ResolvedToken } from '@/lib/dexscreener';
-import type { WatchlistEntry } from '@/lib/types';
+import type { WatchlistEntry, WatchlistList } from '@/lib/types';
 
 /**
  * A watchlist row. The delta since it was added is the whole point — it shows
@@ -33,17 +33,21 @@ function ageLabel(createdAt: string): string {
 export function WatchlistRow({
   entry,
   live,
+  lists,
   expanded,
   onToggle,
   onLogTrade,
   onRemove,
+  onMove,
 }: {
   entry: WatchlistEntry;
   live: ResolvedToken | undefined;
+  lists: WatchlistList[];
   expanded: boolean;
   onToggle: () => void;
   onLogTrade: (entry: WatchlistEntry) => void;
   onRemove: (entry: WatchlistEntry) => void;
+  onMove: (entry: WatchlistEntry, listId: string | null) => void;
 }) {
   const change = delta(entry, live);
 
@@ -97,22 +101,47 @@ export function WatchlistRow({
       )}
 
       {expanded && (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => onLogTrade(entry)}
-            className="h-chip flex-1 rounded-control border border-hairline bg-input text-sm font-medium"
-          >
-            Log trade
-          </button>
-          <button
-            type="button"
-            onClick={() => onRemove(entry)}
-            aria-label={`Remove ${entry.symbol}`}
-            className="h-chip w-14 rounded-control border border-hairline text-sm text-faint"
-          >
-            ×
-          </button>
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onLogTrade(entry)}
+              className="h-chip flex-1 rounded-control border border-hairline bg-input text-sm font-medium"
+            >
+              Log trade
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(entry)}
+              aria-label={`Remove ${entry.symbol}`}
+              className="h-chip w-14 rounded-control border border-hairline text-sm text-faint"
+            >
+              ×
+            </button>
+          </div>
+
+          {/* Not in the design mock, which shows no list assignment at all —
+              but without it an entry could only ever be filed at add time. */}
+          {lists.length > 0 && (
+            <label className="flex h-chip items-center justify-between gap-3 rounded-control border border-hairline bg-input px-3.5">
+              <span className="text-[11px] uppercase tracking-[0.08em] text-faint">
+                List
+              </span>
+              <select
+                value={entry.list_id ?? ''}
+                onChange={(event) => onMove(entry, event.target.value || null)}
+                aria-label={`List for ${entry.symbol}`}
+                className="bg-transparent text-right text-sm text-ink outline-none"
+              >
+                <option value="">Ungrouped</option>
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       )}
     </div>

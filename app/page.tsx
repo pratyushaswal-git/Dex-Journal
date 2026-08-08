@@ -52,6 +52,8 @@ export default function QuickLog() {
       // exists, which is the honest state rather than a fabricated zero.
       added_mcap: null,
       added_price: null,
+      // Ungrouped: the log screen has no notion of which list is in view.
+      list_id: null,
       note: null,
       updated_at: now,
       deleted_at: null,

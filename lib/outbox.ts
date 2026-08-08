@@ -16,6 +16,7 @@ import type { OutboxOp, SyncedTable } from './types';
 const TABLES = {
   trades: () => db.trades,
   watchlist: () => db.watchlist,
+  watchlist_lists: () => db.watchlist_lists,
   sources: () => db.sources,
 } as const;
 
@@ -68,6 +69,10 @@ export const deleteWatchlistEntry = (id: string) =>
   mutate('watchlist', 'delete', { id } as import('./types').WatchlistEntry);
 export const putSource = (row: import('./types').Source) =>
   mutate('sources', 'put', row);
+export const putWatchlistList = (row: import('./types').WatchlistList) =>
+  mutate('watchlist_lists', 'put', row);
+export const deleteWatchlistList = (id: string) =>
+  mutate('watchlist_lists', 'delete', { id } as import('./types').WatchlistList);
 
 /** Count of mutations still waiting. Drives the sync indicator. */
 export function pendingCount(): Promise<number> {

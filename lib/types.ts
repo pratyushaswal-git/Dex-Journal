@@ -62,6 +62,8 @@ export type WatchlistEntry = {
   added_mcap: number | null;
   /** The delta is computed from this, not from mcap — see migration 0003. */
   added_price: number | null;
+  /** Null means ungrouped — it shows under All and under no named list. */
+  list_id: string | null;
   note: string | null;
   updated_at: string;
   deleted_at: string | null;
@@ -82,8 +84,20 @@ export type TokenMeta = {
   cached_at: string;
 };
 
+export type WatchlistList = {
+  id: string;
+  name: string;
+  updated_at: string;
+  deleted_at: string | null;
+  created_at: string;
+};
+
 /** Tables that sync. `tokens`, `outbox` and `meta` are local-only. */
-export type SyncedTable = 'trades' | 'watchlist' | 'sources';
+export type SyncedTable =
+  | 'trades'
+  | 'watchlist'
+  | 'watchlist_lists'
+  | 'sources';
 
 export type OutboxOp = 'put' | 'delete';
 

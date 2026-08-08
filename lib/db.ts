@@ -6,6 +6,7 @@ import type {
   TokenMeta,
   Trade,
   WatchlistEntry,
+  WatchlistList,
 } from './types';
 
 /**
@@ -20,6 +21,7 @@ export type DexJournalDb = Dexie & {
   trades: EntityTable<Trade, 'id'>;
   sources: EntityTable<Source, 'id'>;
   watchlist: EntityTable<WatchlistEntry, 'id'>;
+  watchlist_lists: EntityTable<WatchlistList, 'id'>;
   tokens: EntityTable<TokenMeta, 'contract_address'>;
   outbox: EntityTable<OutboxEntry, 'seq'>;
   meta: EntityTable<MetaRecord, 'key'>;
@@ -36,6 +38,15 @@ db.version(1).stores({
   // ++seq keeps drain order equal to enqueue order.
   outbox: '++seq, table, next_attempt_at',
   meta: 'key',
+});
+
+// Named watchlists. Dexie carries forward every store not restated here.
+// created_at is indexed because the chips render in creation order — Dexie
+// throws SchemaError on orderBy against an unindexed key, and the throw
+// surfaces as a component that simply never renders.
+db.version(2).stores({
+  watchlist: 'id, contract_address, updated_at, list_id',
+  watchlist_lists: 'id, name, updated_at, created_at',
 });
 
 export { db };

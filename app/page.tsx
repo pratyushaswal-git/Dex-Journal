@@ -170,8 +170,12 @@ export default function QuickLog() {
 
       {formActive && <div className="flex-1" />}
 
-      {/* ---- the form ---- */}
-      <div className="px-gutter pb-3.5">
+      {/*
+       * The form clears the nav by more than the design's 12px, because the
+       * design's idle state always has an open-positions block in between.
+       * With nothing open, that gap is all there is.
+       */}
+      <div className="px-gutter pb-6">
         <QuickLogForm
           sources={sources ?? []}
           sizePresets={settings.sizePresets}

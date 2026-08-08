@@ -203,7 +203,16 @@ export function QuickLogForm({
           </button>
           <p className="text-center font-mono text-[10px] tracking-[0.04em] text-faint">
             reads clipboard ·{' '}
-            <button type="button" onClick={() => onManual?.()} className="underline underline-offset-2">
+            {/*
+             * The caption stays 10px per the design, but a 15px-tall target is
+             * a third of the 44px minimum. The pseudo-element grows the hit
+             * area to 44px without moving a pixel of layout.
+             */}
+            <button
+              type="button"
+              onClick={() => onManual?.()}
+              className="relative underline underline-offset-2 after:absolute after:-inset-x-4 after:-inset-y-[15px] after:content-['']"
+            >
               manual entry ↓
             </button>
           </p>

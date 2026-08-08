@@ -54,10 +54,14 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    // The bar stays 62px of content; the safe-area pad sits below it, keeping
-    // the labels clear of the iOS home indicator that viewportFit:cover would
-    // otherwise let them slide under.
-    <nav className="grid min-h-nav shrink-0 grid-cols-5 border-t border-hairline bg-sunken pb-[env(safe-area-inset-bottom)]">
+    /*
+     * The bar keeps the designed 62px of content. The pad below it is
+     * max(safe-area, 10px) rather than the raw inset: Chrome on Android
+     * reports an inset of 0 while still drawing its gesture bar right under
+     * the labels, which left the row flush against it and awkward to hit.
+     * In a standalone PWA the real inset is larger and wins.
+     */
+    <nav className="grid min-h-[calc(62px_+_max(env(safe-area-inset-bottom),10px))] shrink-0 grid-cols-5 border-t border-hairline bg-sunken pb-[max(env(safe-area-inset-bottom),10px)]">
       {TABS.map((tab) => {
         const active = pathname === tab.href;
 

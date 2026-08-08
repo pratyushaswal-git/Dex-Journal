@@ -128,12 +128,11 @@ export function WatchlistRow({
                 List
               </span>
               <select
-                value={entry.list_id ?? ''}
+                value={entry.list_id ?? lists.find((l) => l.is_default)?.id ?? ''}
                 onChange={(event) => onMove(entry, event.target.value || null)}
                 aria-label={`List for ${entry.symbol}`}
                 className="bg-transparent text-right text-sm text-ink outline-none"
               >
-                <option value="">Ungrouped</option>
                 {lists.map((list) => (
                   <option key={list.id} value={list.id}>
                     {list.name}

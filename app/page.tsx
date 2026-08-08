@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/lib/db';
+import { db, defaultWatchlistId } from '@/lib/db';
 import { parseAddress, sameAddress } from '@/lib/address';
 import { formatUsd, formatPercent } from '@/lib/format';
 import { summarise, todaysTrades } from '@/lib/metrics';
@@ -42,6 +42,7 @@ export default function QuickLog() {
 
   const addToWatchlist = useCallback(async (address: string) => {
     const now = new Date().toISOString();
+    const listId = await defaultWatchlistId();
     await putWatchlistEntry({
       id: crypto.randomUUID(),
       contract_address: address,
@@ -52,8 +53,9 @@ export default function QuickLog() {
       // exists, which is the honest state rather than a fabricated zero.
       added_mcap: null,
       added_price: null,
-      // Ungrouped: the log screen has no notion of which list is in view.
-      list_id: null,
+      // The log screen has no notion of an active list, so it files under the
+      // default rather than leaving the entry homeless.
+      list_id: listId,
       note: null,
       updated_at: now,
       deleted_at: null,

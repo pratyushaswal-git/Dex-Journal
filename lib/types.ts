@@ -87,6 +87,11 @@ export type TokenMeta = {
 export type WatchlistList = {
   id: string;
   name: string;
+  /**
+   * Where entries go when no list is chosen. Exactly one live list carries
+   * this, it cannot be deleted, and it can be renamed without losing the role.
+   */
+  is_default: boolean;
   updated_at: string;
   deleted_at: string | null;
   created_at: string;

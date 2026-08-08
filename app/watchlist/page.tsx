@@ -48,6 +48,10 @@ export default function WatchlistPage() {
 
   const all = useMemo(() => entries ?? [], [entries]);
   const namedLists = useMemo(() => lists ?? [], [lists]);
+  const defaultList = useMemo(
+    () => namedLists.find((l) => l.is_default) ?? null,
+    [namedLists]
+  );
 
   // Rows written before migration 0004 have no list_id field at all, so
   // normalise undefined to null rather than letting them fall out of both
@@ -107,7 +111,8 @@ export default function WatchlistPage() {
         token_name: result.token.tokenName,
         added_mcap: result.token.mcap,
         added_price: result.token.price,
-        list_id: activeList,
+        // Nothing is homeless: with no chip active, it goes to the default.
+        list_id: activeList ?? defaultList?.id ?? null,
         note: null,
         updated_at: now,
         deleted_at: null,
@@ -118,7 +123,7 @@ export default function WatchlistPage() {
       setAdding(false);
       setTyping(false);
     },
-    [list, activeList]
+    [list, activeList, defaultList]
   );
 
   const createList = useCallback(async (name: string) => {
@@ -127,6 +132,7 @@ export default function WatchlistPage() {
     await putWatchlistList({
       id,
       name,
+      is_default: false,
       updated_at: now,
       deleted_at: null,
       created_at: now,
@@ -140,17 +146,19 @@ export default function WatchlistPage() {
    */
   const removeList = useCallback(
     async (id: string) => {
+      // Entries fall back to the default rather than being orphaned.
+      const fallback = defaultList?.id ?? null;
       for (const entry of all.filter((e) => e.list_id === id)) {
         await putWatchlistEntry({
           ...entry,
-          list_id: null,
+          list_id: fallback,
           updated_at: new Date().toISOString(),
         });
       }
       await deleteWatchlistList(id);
       setActiveList((current) => (current === id ? null : current));
     },
-    [all]
+    [all, defaultList]
   );
 
   const paste = useCallback(async () => {

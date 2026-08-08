@@ -61,10 +61,11 @@ export function WatchlistTabs({
           type="button"
           onClick={() => onSelect(list.id)}
           // Long-press deletes; there is no room for an × on every chip and
-          // the design does not show one.
+          // the design does not show one. The default list is exempt —
+          // without it, new entries would have nowhere to go.
           onContextMenu={(event) => {
             event.preventDefault();
-            onDelete(list.id);
+            if (!list.is_default) onDelete(list.id);
           }}
           className={clsx(
             'flex h-[34px] shrink-0 items-center gap-1.5 rounded-control border px-3.5 text-[13px]',

@@ -67,6 +67,15 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
   await db.meta.put({ key, value });
 }
 
+/**
+ * The list new entries go to when none is chosen. Null only before the first
+ * sync has brought the default list down.
+ */
+export async function defaultWatchlistId(): Promise<string | null> {
+  const list = await db.watchlist_lists.filter((l) => l.is_default).first();
+  return list?.id ?? null;
+}
+
 /* -------------------------------------------------------------------------
    token metadata cache — immutable, never expires
 ------------------------------------------------------------------------- */

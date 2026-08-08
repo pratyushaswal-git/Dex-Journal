@@ -1,16 +1,271 @@
-import { AppShell } from '@/components/AppShell';
+'use client';
 
-/** Placeholder — Settings arrives at Build Order step 14. */
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import clsx from 'clsx';
+import { db } from '@/lib/db';
+import { DEFAULT_SETTINGS, saveSettings, useSettings } from '@/lib/settings';
+import { subscribeToSync, sync, type SyncState } from '@/lib/sync';
+import { useTheme } from '@/components/ThemeProvider';
+import { AppShell } from '@/components/AppShell';
+import { Caption, Row, RowValue, Section } from '@/components/settings/Rows';
+import { SourcesSection } from '@/components/settings/SourcesSection';
+import type { ThemeChoice } from '@/lib/theme';
+
+/**
+ * Settings. Hairline rows that scroll — no cards, no panels.
+ *
+ * Everything here writes to the local `meta` store and takes effect on the
+ * next render; nothing needs a reload.
+ */
+
+/** Enough zones to cover where this actually gets used, not a full IANA list. */
+const TIMEZONES = [
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Europe/London',
+  'America/New_York',
+  'America/Los_Angeles',
+  'UTC',
+];
+
+function offsetLabel(timeZone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(new Date());
+    const offset = parts.find((p) => p.type === 'timeZoneName')?.value ?? '';
+    return `${offset} · ${timeZone.split('/').pop()?.replace(/_/g, ' ')}`;
+  } catch {
+    return timeZone;
+  }
+}
+
 export default function SettingsPage() {
+  const settings = useSettings();
+  const { choice, setChoice } = useTheme();
+  const [syncState, setSyncState] = useState<SyncState | null>(null);
+  const [editingPreset, setEditingPreset] = useState<number | null>(null);
+  const [presetDraft, setPresetDraft] = useState('');
+
+  const sources = useLiveQuery(
+    () => db.sources.orderBy('name').toArray(),
+    [],
+    undefined
+  );
+  const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
+
+  useEffect(() => subscribeToSync(setSyncState), []);
+
+  const orderedSources = useMemo(() => {
+    // Self first, then the callers, then anything archived.
+    return [...(sources ?? [])].sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'self' ? -1 : 1;
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [sources]);
+
+  const savePreset = async (index: number) => {
+    const value = Number(presetDraft);
+    if (Number.isFinite(value) && value > 0) {
+      const next = [...settings.sizePresets];
+      next[index] = Math.round(value);
+      await saveSettings({ sizePresets: next });
+    }
+    setEditingPreset(null);
+  };
+
   return (
     <AppShell>
-      <header className="px-gutter pt-6 md:px-7">
+      <header className="border-b border-hairline px-gutter pb-3.5 pt-6 md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
       </header>
-      <div className="flex flex-1 items-center justify-center px-gutter">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">
-          build order step 14
+
+      <div className="flex-1 overflow-y-auto pb-8">
+        {/* ---- Access ---- */}
+        <Section title="Access" first>
+          <Row label="PIN">
+            {/*
+             * The hash lives in APP_PIN_HASH, an environment variable, so it
+             * cannot be rewritten from a running app. Changing it is a local
+             * script plus a redeploy — stating that beats a button that
+             * silently fails.
+             */}
+            <RowValue>npm run set-pin</RowValue>
+          </Row>
+
+          <Row label="Biometric unlock">
+            <span
+              aria-disabled
+              title="Designed, not built — see the backlog"
+              className="flex h-[26px] w-11 items-center rounded-[13px] border border-hairline bg-surface px-[3px] opacity-40"
+            >
+              <span className="h-5 w-5 rounded-full bg-edge" />
+            </span>
+          </Row>
+        </Section>
+
+        {/* ---- Appearance ---- */}
+        <Section title="Appearance">
+          <Row label="Theme" tall>
+            <span className="flex gap-1 rounded-field border border-hairline bg-surface p-[3px]">
+              {(['dark', 'light'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setChoice(option as ThemeChoice)}
+                  aria-pressed={choice === option}
+                  className={clsx(
+                    'flex h-chip items-center rounded px-[18px] text-sm capitalize',
+                    // While the stored value is `system`, neither segment reads
+                    // as selected — the caption explains why.
+                    choice === option
+                      ? 'border border-edge-strong bg-hairline font-medium text-ink'
+                      : 'text-muted'
+                  )}
+                >
+                  {option}
+                </button>
+              ))}
+            </span>
+          </Row>
+          <Caption>
+            {choice === 'system' ? (
+              'follows the system by default'
+            ) : (
+              <button type="button" onClick={() => setChoice('system')} className="underline underline-offset-2">
+                follow the system again
+              </button>
+            )}
+          </Caption>
+        </Section>
+
+        {/* ---- Trading day ---- */}
+        <Section title="Trading day">
+          <Row label="Timezone">
+            <select
+              value={settings.timezone}
+              onChange={(e) => void saveSettings({ timezone: e.target.value })}
+              aria-label="Timezone"
+              className="bg-transparent text-right font-mono text-[13px] text-muted outline-none"
+            >
+              {TIMEZONES.map((zone) => (
+                <option key={zone} value={zone}>
+                  {offsetLabel(zone)}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          <Row label="Day rolls over at">
+            <select
+              value={settings.rolloverHour}
+              onChange={(e) => void saveSettings({ rolloverHour: Number(e.target.value) })}
+              aria-label="Rollover hour"
+              className="bg-transparent text-right font-mono text-[15px] tabular-nums text-ink outline-none"
+            >
+              {Array.from({ length: 24 }, (_, hour) => (
+                <option key={hour} value={hour}>
+                  {String(hour).padStart(2, '0')}:00
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Caption>changing these re-derives every trading day in the journal</Caption>
+        </Section>
+
+        {/* ---- Size presets ---- */}
+        <Section title="Size presets">
+          <div className="flex gap-2 border-t border-rule px-gutter pb-1.5 pt-3.5 md:px-7">
+            {settings.sizePresets.map((preset, index) =>
+              editingPreset === index ? (
+                <input
+                  key={index}
+                  autoFocus
+                  inputMode="numeric"
+                  value={presetDraft}
+                  onChange={(e) => setPresetDraft(e.target.value.replace(/\D/g, ''))}
+                  onBlur={() => void savePreset(index)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void savePreset(index);
+                    if (e.key === 'Escape') setEditingPreset(null);
+                  }}
+                  aria-label={`Size preset ${index + 1}`}
+                  className="h-chip w-full flex-1 rounded-control border border-focus bg-input text-center font-mono text-sm text-ink shadow-focus outline-none"
+                />
+              ) : (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => {
+                    setPresetDraft(String(preset));
+                    setEditingPreset(index);
+                  }}
+                  className="h-chip flex-1 rounded-control border border-hairline bg-input font-mono text-sm"
+                >
+                  ${preset}
+                </button>
+              )
+            )}
+          </div>
+          <Caption>tap to edit</Caption>
+        </Section>
+
+        {/* ---- Sources ---- */}
+        <SourcesSection sources={orderedSources} trades={trades ?? []} />
+
+        {/* ---- Sync ---- */}
+        <Section title="Sync">
+          <Row label="Last sync">
+            <RowValue>
+              {syncState?.lastSync
+                ? new Intl.DateTimeFormat('en-GB', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                    hour12: false,
+                    timeZone: settings.timezone,
+                  }).format(new Date(syncState.lastSync))
+                : 'never'}
+            </RowValue>
+          </Row>
+
+          <Row label="Pending">
+            <RowValue>
+              <span className={syncState?.pending ? 'text-warn' : undefined}>
+                {syncState?.pending ?? 0}
+              </span>{' '}
+              queued
+            </RowValue>
+          </Row>
+
+          <Row label="Force resync">
+            <button
+              type="button"
+              onClick={() => void sync()}
+              className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+            >
+              {syncState?.running ? 'Syncing…' : 'Sync now'}
+            </button>
+          </Row>
+          {syncState?.lastError && <Caption>last error · {syncState.lastError}</Caption>}
+        </Section>
+
+        <p className="px-gutter pt-6 font-mono text-[11px] leading-relaxed text-faint md:px-7">
+          P&amp;L is gross. Priority fees, slippage and platform fees are not deducted.
         </p>
+
+        {settings.sizePresets.join() !== DEFAULT_SETTINGS.sizePresets.join() && (
+          <button
+            type="button"
+            onClick={() => void saveSettings({ sizePresets: DEFAULT_SETTINGS.sizePresets })}
+            className="px-gutter pt-3 font-mono text-[11px] text-muted underline underline-offset-2 md:px-7"
+          >
+            reset presets
+          </button>
+        )}
       </div>
     </AppShell>
   );

@@ -25,8 +25,22 @@ const CHAIN_LABEL: Record<string, string> = {
   polygon: 'POLY',
 };
 
+/** Full name — the filters sheet spells them out where cards abbreviate. */
+const CHAIN_NAME: Record<string, string> = {
+  solana: 'Solana',
+  bsc: 'BNB',
+  base: 'Base',
+  ethereum: 'Ethereum',
+  arbitrum: 'Arbitrum',
+  polygon: 'Polygon',
+};
+
 export function chainLabel(chain: string): string {
   return CHAIN_LABEL[chain] ?? chain.slice(0, 4).toUpperCase();
+}
+
+export function chainName(chain: string): string {
+  return CHAIN_NAME[chain] ?? chain.charAt(0).toUpperCase() + chain.slice(1);
 }
 
 function sourceName(sources: Source[], id: string): string {

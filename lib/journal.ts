@@ -188,10 +188,15 @@ export function dailyPnl(
 export function formatDayHeading(day: string): string {
   // `day` is YYYY-MM-DD; parse as UTC noon so no timezone can shift the date.
   const date = new Date(`${day}T12:00:00Z`);
-  return new Intl.DateTimeFormat('en-GB', {
+  // Reassemble from parts so no locale can slip a comma in — .replace(',','')
+  // is locale-fragile in ways I do not want to discover later.
+  const parts = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
     day: '2-digit',
     month: 'short',
     timeZone: 'UTC',
-  }).format(date);
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('weekday')} ${get('day')} ${get('month')}`;
 }

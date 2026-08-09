@@ -100,7 +100,7 @@ export default function JournalPage() {
         <button
           type="button"
           onClick={() => setShowFilters(true)}
-          className="-my-3 -mr-3 py-3 pl-3 pr-3 font-mono text-sm text-muted"
+          className="-my-3 -mr-3 py-3 pl-3 pr-3 font-mono text-xs text-muted"
         >
           filters{activeCount > 0 ? ` · ${activeCount}` : ''}
         </button>
@@ -206,8 +206,8 @@ export default function JournalPage() {
           <>
             {/* Mobile: stacked cards, grouped by trading day. */}
             <div className="md:hidden">
-              {groups.map((group) => (
-                <section key={group.day}>
+              {groups.map((group, index) => (
+                <section key={group.day} className={index > 0 ? 'border-t border-hairline' : undefined}>
                   <h2 className="px-gutter pb-1.5 pt-3 font-mono text-[10px] uppercase tracking-[0.12em] text-faint">
                     {formatDayHeading(group.day)}
                   </h2>

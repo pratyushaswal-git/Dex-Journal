@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
 import { parseAddress } from '@/lib/address';
-import { formatUsd } from '@/lib/format';
+import { formatUsd, tzOffset } from '@/lib/format';
+import { useSettings } from '@/lib/settings';
 import { backfillExitPrice } from '@/lib/metrics';
 import { putTrade } from '@/lib/outbox';
 import type { Source, Trade } from '@/lib/types';
@@ -60,8 +61,14 @@ function Row({
   );
 }
 
+/*
+ * The design left-aligns values in the 1fr column immediately after the 112px
+ * label; right-alignment flung every value ~180px from its label on a phone.
+ * Where a row also has a right-side secondary (chain on the Token row), that
+ * row does its own justify-between.
+ */
 const fieldClass =
-  'w-full bg-transparent text-right font-mono text-[15px] tabular-nums text-ink outline-none placeholder:text-faint';
+  'w-full bg-transparent font-mono text-[15px] tabular-nums text-ink outline-none placeholder:text-faint';
 
 export function ManualEntry({
   sources,
@@ -74,6 +81,9 @@ export function ManualEntry({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const settings = useSettings();
+  const offset = tzOffset(settings.timezone);
+
   const [address, setAddress] = useState(initialAddress ?? '');
   const [symbol, setSymbol] = useState('');
   const [chain, setChain] = useState<string>(
@@ -193,13 +203,32 @@ export function ManualEntry({
       {/* Desktop caps the column so the 112px labels don't strand their
           values on the far side of a 1280px screen. */}
       <div className="flex flex-1 flex-col overflow-y-auto md:max-w-[560px] md:px-7">
+        {/*
+         * Chain folds into the Token row as a right-hand secondary, matching
+         * the design's `GIGA … Solana`. It stays a real <select> — just
+         * without the row of its own that the code used to add.
+         */}
         <Row label="Token">
-          <input
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-            placeholder="TICKER"
-            className={fieldClass}
-          />
+          <span className="flex items-center justify-between gap-3">
+            <input
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+              placeholder="TICKER"
+              className={clsx(fieldClass, 'flex-1')}
+            />
+            <select
+              value={chain}
+              onChange={(e) => setChain(e.target.value)}
+              aria-label="Chain"
+              className="bg-transparent text-right font-mono text-[13px] text-faint outline-none"
+            >
+              {CHAINS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </span>
         </Row>
 
         <Row label="Address">
@@ -210,20 +239,6 @@ export function ManualEntry({
             spellCheck={false}
             className={clsx(fieldClass, 'text-[13px] text-muted')}
           />
-        </Row>
-
-        <Row label="Chain">
-          <select
-            value={chain}
-            onChange={(e) => setChain(e.target.value)}
-            className={clsx(fieldClass, 'appearance-none')}
-          >
-            {CHAINS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
         </Row>
 
         <Row label="Entry mcap" active={!entryMcap}>
@@ -256,13 +271,24 @@ export function ManualEntry({
           />
         </Row>
 
+        {/*
+         * Design shows the timezone offset in --faint on the right of this
+         * row. Omitting it was a correctness hazard: hand-typed timestamps
+         * feed the 5am rollover, and without saying which zone they are in
+         * a trade could land on the wrong trading day.
+         */}
         <Row label="Entered">
-          <input
-            type="datetime-local"
-            value={enteredAt}
-            onChange={(e) => setEnteredAt(e.target.value)}
-            className={fieldClass}
-          />
+          <span className="flex items-center justify-between gap-3">
+            <input
+              type="datetime-local"
+              value={enteredAt}
+              onChange={(e) => setEnteredAt(e.target.value)}
+              className={clsx(fieldClass, 'flex-1')}
+            />
+            {offset && (
+              <span className="font-mono text-[13px] text-faint">{offset}</span>
+            )}
+          </span>
         </Row>
 
         <Row label="Source" last>

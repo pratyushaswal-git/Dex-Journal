@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { DEFAULT_FILTERS, type Filters, type RangeKey } from '@/lib/journal';
-import { chainLabel } from '@/components/TradeRows';
+import { chainName } from '@/components/TradeRows';
 import type { Source } from '@/lib/types';
 
 /** Filters sheet. Every change is a local array pass — results are instant. */
@@ -49,7 +49,8 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const RANGES: RangeKey[] = ['7d', '30d', '90d', 'all'];
+/** Design order: default 30d is left-most, then shorter, longer, all. */
+const RANGES: RangeKey[] = ['30d', '7d', '90d', 'all'];
 
 export function JournalFilters({
   filters,
@@ -117,7 +118,7 @@ export function JournalFilters({
                   selected={filters.chain === chain}
                   onClick={() => set({ chain })}
                 >
-                  {chainLabel(chain)}
+                  {chainName(chain)}
                 </Chip>
               ))}
             </div>

@@ -5,7 +5,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import clsx from 'clsx';
 import { db } from '@/lib/db';
 import { DEFAULT_SETTINGS, saveSettings, useSettings } from '@/lib/settings';
-import { subscribeToSync, sync, type SyncState } from '@/lib/sync';
+import { forceResync, subscribeToSync, sync, type SyncState } from '@/lib/sync';
+import { retryDead } from '@/lib/outbox';
 import { useTheme } from '@/components/ThemeProvider';
 import { AppShell } from '@/components/AppShell';
 import { Caption, Row, RowValue, Section } from '@/components/settings/Rows';
@@ -50,6 +51,7 @@ export default function SettingsPage() {
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [editingPreset, setEditingPreset] = useState<number | null>(null);
   const [presetDraft, setPresetDraft] = useState('');
+  const [confirmResync, setConfirmResync] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [pinCurrent, setPinCurrent] = useState('');
   const [pinNext, setPinNext] = useState('');
@@ -334,15 +336,58 @@ export default function SettingsPage() {
             </RowValue>
           </Row>
 
-          <Row label="Force resync">
+          {/* Only when there is something to decide about. */}
+          {!!syncState?.dead && (
+            <Row label="Failed">
+              <span className="flex items-center gap-3">
+                <RowValue>
+                  <span className="text-warn">{syncState.dead}</span> gave up
+                </RowValue>
+                <button
+                  type="button"
+                  onClick={() => void retryDead().then(() => sync())}
+                  className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+                >
+                  Retry
+                </button>
+              </span>
+            </Row>
+          )}
+
+          <Row label="Sync now">
             <button
               type="button"
               onClick={() => void sync()}
               className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
             >
-              {syncState?.running ? 'Syncing…' : 'Sync now'}
+              {syncState?.running ? 'Syncing…' : 'Sync'}
             </button>
           </Row>
+
+          {/*
+           * Two taps rather than a native confirm — this is the only
+           * destructive-looking control in Settings and a browser dialog would
+           * be the only modal in the product.
+           */}
+          <Row label="Force resync">
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmResync) {
+                  setConfirmResync(true);
+                  window.setTimeout(() => setConfirmResync(false), 4000);
+                  return;
+                }
+                setConfirmResync(false);
+                void forceResync();
+              }}
+              className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+            >
+              {confirmResync ? 'Confirm?' : 'Resync'}
+            </button>
+          </Row>
+          <Caption>re-pulls every row from the server</Caption>
+
           {syncState?.lastError && <Caption>last error · {syncState.lastError}</Caption>}
         </Section>
 

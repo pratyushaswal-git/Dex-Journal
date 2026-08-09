@@ -3,6 +3,7 @@ import type {
   MetaRecord,
   OutboxEntry,
   Source,
+  SyncedTable,
   TokenMeta,
   Trade,
   WatchlistEntry,
@@ -55,8 +56,27 @@ export { db };
    meta — small key/value store for sync bookkeeping and settings
 ------------------------------------------------------------------------- */
 
+/**
+ * @deprecated One watermark for four tables, advanced from a clock. Read once
+ * after the upgrade so it can be deleted; never written again. Its absence is
+ * what makes the first cycle pull every table in full.
+ */
 export const META_LAST_SYNC = 'last_sync';
 export const META_FIRST_SYNC_DONE = 'first_sync_done';
+
+/**
+ * Per-table high-water mark, derived from the rows themselves — never from a
+ * device clock or a server clock. One key per table, because a shared one is
+ * advanced by whichever table was pulled last and skips anything written to
+ * the others during those round trips.
+ */
+export const lastSyncKey = (table: SyncedTable) => `last_sync:${table}`;
+
+/**
+ * When the last cycle finished, by this device's clock. Display only — the
+ * Settings screen reads it. Never compare it against `updated_at`.
+ */
+export const META_LAST_SYNC_AT = 'last_sync_at';
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
   const record = await db.meta.get(key);
@@ -65,6 +85,10 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
   await db.meta.put({ key, value });
+}
+
+export async function deleteMeta(key: string): Promise<void> {
+  await db.meta.delete(key);
 }
 
 /**

@@ -118,6 +118,14 @@ export type OutboxEntry = {
   /** ISO. Set by backoff after a failure; not retried before this. */
   next_attempt_at: string;
   last_error: string | null;
+  /**
+   * ISO once the entry has failed MAX_ATTEMPTS times and stopped being retried.
+   * A dead entry no longer blocks its table, which is the point: before this,
+   * one permanently failing mutation stalled every mutation queued behind it.
+   * Surfaced in Settings, where it can be retried or discarded. Undefined on
+   * rows written before this field existed.
+   */
+  dead_at?: string | null;
 };
 
 export type MetaRecord = {

@@ -207,6 +207,7 @@ export default function QuickLog() {
             onManual={(address) => setManualAddress(address ?? '')}
             initialAddress={prefill}
             onAddToWatchlist={(address) => void addToWatchlist(address)}
+            livePrice={(ca) => prices.get(ca)?.price}
             layout="desktop"
           />
         </div>
@@ -277,6 +278,7 @@ export default function QuickLog() {
           onManual={(address) => setManualAddress(address ?? '')}
           initialAddress={prefill}
           onAddToWatchlist={(address) => void addToWatchlist(address)}
+          livePrice={(ca) => prices.get(ca)?.price}
         />
       </div>
 

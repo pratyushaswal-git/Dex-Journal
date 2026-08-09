@@ -68,8 +68,17 @@ function PositionRow({
         <span className="font-mono text-[11px] tabular-nums text-faint">
           {formatMcap(trade.entry_mcap)} →{' '}
           <span
+            /*
+             * Asymmetric wash: full colour in one frame when the value
+             * changes, then a 600ms decay when it clears. The old code put
+             * `transition-colors duration-[600ms]` on both directions, so
+             * the wash ramped up over 600ms and was cleared at 600ms —
+             * it never reached full and looked like a 1.2s pulse. The
+             * design wants an immediate hit that fades.
+             */
             className={clsx(
-              'rounded-sm px-[3px] py-px text-muted transition-colors duration-[600ms]',
+              'rounded-sm px-[3px] py-px text-muted',
+              wash ? '' : 'transition-colors duration-[600ms]',
               wash === 'up' && 'bg-win-wash',
               wash === 'down' && 'bg-loss-wash'
             )}

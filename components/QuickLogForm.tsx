@@ -7,7 +7,9 @@ import { type ResolvedToken } from '@/lib/dexscreener';
 import { prime, takePrimed, watchClipboard } from '@/lib/clipboard';
 import { cacheToken } from '@/lib/db';
 import { putTrade } from '@/lib/outbox';
-import { formatMcap, formatUsd } from '@/lib/format';
+import { formatDuration, formatMcap, formatUsd } from '@/lib/format';
+import { holdMins, liveMultiple } from '@/lib/metrics';
+import { Multiple } from '@/components/Multiple';
 import { NoPairCard, TokenCard, TokenCardSkeleton } from '@/components/TokenCard';
 import type { Source, Trade } from '@/lib/types';
 
@@ -40,6 +42,12 @@ type Props = {
   /** Resolved on mount — set by the watchlist's "Log trade". */
   initialAddress?: string | null;
   onAddToWatchlist?: (address: string) => void;
+  /**
+   * The live price map from usePrices; used by the duplicate banner to show a
+   * running multiple on the already-open position. Optional so a caller that
+   * has no positions to poll (nothing) can omit it.
+   */
+  livePrice?: (contractAddress: string) => number | undefined;
   /** Desktop lays size and the actions out in rows rather than stacks. */
   layout?: 'mobile' | 'desktop';
 };
@@ -52,6 +60,7 @@ export function QuickLogForm({
   onManual,
   initialAddress,
   onAddToWatchlist,
+  livePrice,
   layout = 'mobile',
 }: Props) {
   const desktop = layout === 'desktop';
@@ -242,40 +251,71 @@ export function QuickLogForm({
           }}
           className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
         />
-      ) : (
+      ) : state.kind === 'resolving' || state.kind === 'no_pair' ? (
+        /*
+         * The design's Resolved frame starts at the token card — no address
+         * row above it. The row belongs to Resolving and Not-found, where the
+         * `resolving` / `no pair` labels live. Resolved's `clear` moves under
+         * the CTA below.
+         */
         <div
           className={clsx(
             'flex h-row items-center justify-between rounded-field border bg-surface px-4 font-mono text-[13px] text-muted',
             state.kind === 'no_pair' ? 'border-warn-edge' : 'border-hairline'
           )}
         >
-          <span>{truncateAddress(state.kind === 'resolved' ? state.token.contractAddress : state.address)}</span>
+          <span>{truncateAddress(state.address)}</span>
           {state.kind === 'resolving' ? (
             <span className="text-[11px] text-faint">resolving</span>
-          ) : state.kind === 'no_pair' ? (
-            <span className="text-[11px] text-warn">no pair</span>
           ) : (
-            <button type="button" onClick={clear} className="-my-3 py-3 text-[11px] text-faint">
-              clear
-            </button>
+            <span className="text-[11px] text-warn">no pair</span>
           )}
         </div>
-      )}
+      ) : null}
 
-      {/* ---- duplicate warning: warn, never block ---- */}
-      {duplicate && (
-        <div className="flex items-center justify-between rounded-r-field border border-l-2 border-hairline border-l-warn bg-surface px-4 py-3.5">
-          <span className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold">Already open</span>
-            <span className="font-mono text-[11px] tabular-nums text-muted">
-              {formatUsd(duplicate.size_usd)} at {formatMcap(duplicate.entry_mcap)}
+      {/*
+       * Duplicate warning: warn, never block. The design's three facts on
+       * two lines — hold time, entry size + mcap + source — plus the running
+       * multiple on the right, so "your existing position is up 2.29x" is
+       * shown, not hidden. Not built: `Add to the open position instead`,
+       * which is averaging-in.
+       */}
+      {duplicate && (() => {
+        const price = livePrice?.(duplicate.contract_address);
+        const running = price ? liveMultiple(duplicate, price) : null;
+        const openSource = sources.find((s) => s.id === duplicate.source_id)?.name;
+        return (
+          <div className="flex items-center justify-between rounded-r-field border border-l-2 border-hairline border-l-warn bg-surface px-4 py-3.5">
+            <span className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-semibold">
+                Already open · {formatDuration(holdMins(duplicate))}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-muted">
+                {formatUsd(duplicate.size_usd)} at {formatMcap(duplicate.entry_mcap)}
+                {openSource ? ` · ${openSource}` : ''}
+              </span>
             </span>
-          </span>
-        </div>
-      )}
+            {running !== null && <Multiple value={running} size="row" />}
+          </div>
+        );
+      })()}
 
       {/* ---- token card ---- */}
-      {state.kind === 'resolving' && <TokenCardSkeleton />}
+      {state.kind === 'resolving' && (
+        <>
+          <TokenCardSkeleton />
+          {/*
+           * The design's Resolving state draws 40%-opacity placeholders for
+           * the size input (52px) and the CTA (46px) — otherwise the form
+           * jumps ~210px up the screen the moment the token resolves. Static,
+           * as the token card's own skeleton is.
+           */}
+          <div aria-hidden className="flex flex-col gap-2.5 opacity-40">
+            <div className="h-row rounded-field border border-input bg-surface" />
+            <div className="h-btn rounded-control bg-input" />
+          </div>
+        </>
+      )}
       {state.kind === 'resolved' && <TokenCard token={state.token} />}
       {state.kind === 'no_pair' && (
         <NoPairCard address={state.address} checkedAt={state.checkedAt} />
@@ -387,6 +427,22 @@ export function QuickLogForm({
               </>
             )}
           </div>
+
+          {/*
+           * Resolved dropped the address row above the token card, so `clear`
+           * lives here now — same shape as `Add to watchlist instead` on the
+           * no-pair state below, unambiguously a control, thumb-reachable.
+           * Mobile only: desktop's second column is not this constrained.
+           */}
+          {!desktop && (
+            <button
+              type="button"
+              onClick={clear}
+              className="h-chip text-sm text-muted active:text-ink"
+            >
+              clear
+            </button>
+          )}
         </>
       )}
 

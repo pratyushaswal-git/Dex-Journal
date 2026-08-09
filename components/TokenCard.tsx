@@ -99,7 +99,7 @@ export function NoPairCard({
       </div>
 
       <p className="text-[13px] leading-[1.55] text-muted">
-        The address is valid but has no pool with liquidity.
+        Checked Solana, BNB Chain and Base. The address is valid but has no pool with liquidity.
       </p>
 
       <div className="border-t border-hairline pt-3 font-mono text-[11px] text-faint">

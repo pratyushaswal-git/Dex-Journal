@@ -28,7 +28,7 @@ export function Bar({
   return (
     <div
       style={{ width: w, height: h }}
-      className={clsx('rounded-sm', dim ? 'bg-skeleton-dim' : 'bg-input', className)}
+      className={clsx('rounded-meta', dim ? 'bg-skeleton-dim' : 'bg-input', className)}
     />
   );
 }
@@ -111,18 +111,28 @@ export function JournalSkeleton({ groups = 2, perGroup = 3 }: { groups?: number;
 
 /* ----------------------------- watchlist ----------------------------- */
 
-/** Mobile watchlist row: ticker + chain, added figures, the delta. */
+/**
+ * Mobile watchlist row: ticker + chain, added line, age; right stack has the
+ * big delta, the live mcap and the live price. Matches the real row's
+ * three-line-on-both-sides silhouette so nothing shifts when data lands
+ * (before this: 61px vs 104px, a ~130px jump for three rows).
+ */
 export function WatchlistRowSkeleton() {
   return (
-    <div className="flex w-full items-center justify-between border-t border-rule px-gutter py-3.5">
-      <div className="flex flex-col gap-[9px]">
+    <div className="flex w-full items-start justify-between border-b border-rule px-gutter py-4">
+      <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-[9px]">
           <Bar w="58px" h={14} />
           <Bar w="30px" h={12} dim />
         </div>
         <Bar w="146px" h={10} dim />
+        <Bar w="60px" h={10} dim />
       </div>
-      <Bar w="72px" h={20} />
+      <div className="flex flex-col items-end gap-1">
+        <Bar w="80px" h={24} />
+        <Bar w="72px" h={12} dim />
+        <Bar w="88px" h={12} dim />
+      </div>
     </div>
   );
 }
@@ -186,7 +196,7 @@ export function SourceRowsSkeleton({ rows = 3 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
-          className="flex h-[52px] items-center justify-between border-b border-rule px-gutter md:px-0"
+          className="flex h-row-backfill items-center justify-between border-t border-rule px-gutter md:px-0"
         >
           <Bar w="88px" h={13} />
           <Bar w="52px" h={11} dim />

@@ -27,8 +27,13 @@ export function EmptyState({
     <div className="flex flex-col items-center gap-2 px-gutter py-12 text-center md:py-14">
       <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</p>
 
+      {/*
+       * Body is Archivo 13px in --muted — the design reserves IBM Plex Mono
+       * for figures and micro-labels, never running prose. Its only
+       * comparable element (Insights.dc.html:175) is set exactly this way.
+       */}
       {body && (
-        <p className="max-w-[280px] font-mono text-[11px] leading-[1.6] text-faint">
+        <p className="max-w-[300px] text-[13px] leading-[1.55] text-muted">
           {body}
         </p>
       )}

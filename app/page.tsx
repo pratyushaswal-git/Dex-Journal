@@ -262,13 +262,33 @@ export default function QuickLog() {
        * line" — and collapses to nothing once there are enough open positions
        * to want the room.
        */}
+      {/*
+       * Information first, action second. Open positions sit directly under
+       * today's stats — the eye lands on the numbers, then the list they
+       * describe. The paste target is pinned near the thumb, above the nav,
+       * so the phone's natural affordance still holds.
+       *
+       * The flexible gap lives *between* the list and the form, not between
+       * the header and the form: with three positions and a form there was
+       * ~300px of void in the middle of the screen, and the OPEN section
+       * was crushed against the nav. This puts the void where nothing needs
+       * it — under the last visible row, on top of the form — and lets both
+       * blocks breathe.
+       */}
+      {!formActive && (
+        <OpenPositions
+          trades={open}
+          prices={prices}
+          sources={sources ?? []}
+          timezone={settings.timezone}
+          rolloverHour={settings.rolloverHour}
+          deployedUsd={deployedUsd}
+          onClose={setClosing}
+        />
+      )}
+
       <div className="min-h-[24px] flex-1" />
 
-      {/*
-       * The form clears the nav by more than the design's 12px, because the
-       * design's idle state always has an open-positions block in between.
-       * With nothing open, that gap is all there is.
-       */}
       <div className="shrink-0 px-gutter pb-6">
         <QuickLogForm
           sources={sources ?? []}
@@ -281,19 +301,6 @@ export default function QuickLog() {
           livePrice={(ca) => prices.get(ca)?.price}
         />
       </div>
-
-      {/* ---- open positions ---- */}
-      {!formActive && (
-        <OpenPositions
-          trades={open}
-          prices={prices}
-          sources={sources ?? []}
-          timezone={settings.timezone}
-          rolloverHour={settings.rolloverHour}
-          deployedUsd={deployedUsd}
-          onClose={setClosing}
-        />
-      )}
 
       </div>
 

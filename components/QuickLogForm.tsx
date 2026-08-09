@@ -218,16 +218,19 @@ export function QuickLogForm({
             reads clipboard
           </p>
           {/*
-           * Design draws this as the tail of the caption. The 44px target
-           * comes from padding (44px tall inside a 44px hit box), and the
-           * press state gives visible feedback — but the box has no border,
-           * so it reads as the caption line the design wanted rather than
-           * as a second control competing with the paste target above.
+           * Design draws this as the tail of a 10px caption; in practice it
+           * reads as unclickable — even at 44px, and even with a press state.
+           * Real bordered pill in mono, at slightly larger 12px so it stops
+           * disappearing on a phone in daylight. Session 19 arrived at the
+           * same conclusion (bordered pill); Session 21 tried removing the
+           * border and the user reported it back as unclickable. This is the
+           * settled answer: it looks like a control because it needs to be
+           * one, and the palette rule holds (neutral border, muted text).
            */}
           <button
             type="button"
             onClick={() => onManual?.()}
-            className="mx-auto flex h-chip items-center rounded-control px-5 font-mono text-[11px] tracking-[0.04em] text-muted active:bg-sunken active:text-ink"
+            className="mx-auto flex h-chip items-center rounded-control border border-hairline bg-surface px-6 font-mono text-xs tracking-[0.04em] text-muted active:bg-sunken active:text-ink"
           >
             manual entry ↓
           </button>

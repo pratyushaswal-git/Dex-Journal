@@ -114,7 +114,7 @@ export default function LoginPage() {
   }, [locked]);
 
   return (
-    <main className="flex min-h-[100dvh] flex-col bg-page">
+    <main className="flex min-h-[100dvh] flex-col bg-page pt-[var(--safe-top)]">
       <div className="flex flex-1 flex-col items-center justify-center gap-[26px] md:gap-[34px]">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-faint">
           DEX Journal
@@ -156,7 +156,12 @@ export default function LoginPage() {
       </div>
 
       {/* Desktop centres a fixed 3 × 84px pad rather than stretching it. */}
-      <div className="grid grid-cols-3 gap-[14px] px-[34px] pb-10 md:mx-auto md:grid-cols-[repeat(3,84px)] md:gap-3 md:px-0 md:pb-16">
+      {/*
+       * Bottom inset mirrors BottomNav's idiom: the designed 40px is the
+       * floor, so the pad never sits inside the home-indicator gesture area
+       * on a standalone PWA. Desktop keeps its own designed spacing.
+       */}
+      <div className="grid grid-cols-3 gap-[14px] px-[34px] pb-[max(env(safe-area-inset-bottom),40px)] md:mx-auto md:grid-cols-[repeat(3,84px)] md:gap-3 md:px-0 md:pb-16">
         {KEYS.map((key) => (
           <button
             key={key}

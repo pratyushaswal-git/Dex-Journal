@@ -149,9 +149,11 @@ export default function QuickLog() {
   // the log form, and the design gives it its own header.
   if (manualAddress !== null) {
     // Inside the shell, so desktop keeps its sidebar rather than dropping the
-    // user into a screen with no way out but Cancel.
+    // user into a screen with no way out but Cancel. hideNav suppresses the
+    // mobile bottom bar for this mode only — tapping `Log` mid-entry silently
+    // discarded what was typed. Desktop keeps the sidebar via SideNav.
     return (
-      <AppShell>
+      <AppShell hideNav>
         <ManualEntry
           sources={sources ?? []}
           initialAddress={manualAddress || undefined}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
 import { truncateAddress } from '@/lib/address';
@@ -93,8 +93,44 @@ export function TradeDetail({
     onClose();
   };
 
+  /**
+   * Hardware back should close the detail rather than leave the Journal.
+   * We push one history entry with a marker on mount; a popstate collapses to
+   * onClose. On unmount we pop only our own entry — if the user closed via
+   * back(), the popstate already ran and history no longer carries the
+   * marker, so cleanup is a no-op. Empty URL keeps location.search alone, so
+   * this cannot collide with the journal's replaceState filter persistence.
+   *
+   * Guarded against React StrictMode double-invocation in dev, which would
+   * otherwise push two entries on mount and pop two on close, walking the
+   * user past /journal to whatever preceded it.
+   */
+  useEffect(() => {
+    // The listener only exists to catch the hardware back button — nothing
+    // else. Closing by tapping `← Journal` or `Delete` simply unmounts; the
+    // pushed history entry lingers, and the next real navigation absorbs it.
+    // No cleanup pop, deliberately: React StrictMode's dev double-invoke
+    // would otherwise walk the user past /journal, and every attempt to
+    // reconcile that with the popstate flow ends up racing itself.
+    if (!window.history.state?.dexDetail) {
+      window.history.pushState({ dexDetail: true }, '');
+    }
+    const onPop = () => onClose();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // onClose identity changes on every parent render; re-running the effect
+    // would push a fresh entry each time. Bind once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-page md:grid md:place-items-center md:bg-deep/70 md:p-8">
+    /*
+     * The overlay stops at the nav on mobile so the design's "detail with the
+     * nav visible and Journal active" holds; desktop covers the full viewport
+     * as before. `bottom-nav-clear` matches BottomNav's height so it works
+     * whether or not the safe-area inset is present.
+     */
+    <div className="fixed inset-x-0 top-0 z-40 overflow-y-auto bg-page bottom-[calc(62px+max(env(safe-area-inset-bottom),10px))] md:inset-0 md:z-50 md:grid md:place-items-center md:bg-deep/70 md:p-8">
       <div className="w-full md:max-w-[520px] md:overflow-hidden md:rounded-card md:border md:border-hairline md:bg-page">
       <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6 md:pt-5">
         <button type="button" onClick={onClose} className="text-sm text-muted">

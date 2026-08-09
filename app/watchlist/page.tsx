@@ -37,6 +37,7 @@ export default function WatchlistPage() {
   const [activeList, setActiveList] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const entries = useLiveQuery(
@@ -167,12 +168,17 @@ export default function WatchlistPage() {
   );
 
   const paste = useCallback(async () => {
+    setError(null);
     try {
       const text = await navigator.clipboard.readText();
-      if (text.trim()) {
+      // Only auto-resolve when the clipboard genuinely holds an address; any
+      // other text opens the field with the value prefilled, so a screenshot
+      // caption or an accidental copy doesn't set a red error and stop dead.
+      if (text.trim() && parseAddress(text)) {
         void add(text);
         return;
       }
+      if (text.trim()) setDraft(text.trim());
     } catch {
       // Denied — same degradation as the log form.
     }
@@ -335,19 +341,56 @@ export default function WatchlistPage() {
 
       <div className="px-gutter pb-3.5 md:hidden">
         {typing ? (
-          <input
-            autoFocus
-            type="text"
-            spellCheck={false}
-            placeholder="Paste contract address"
-            aria-label="Contract address"
-            onChange={(event) => {
-              const value = event.target.value.trim();
-              if (parseAddress(value)) void add(value);
-            }}
-            onKeyDown={(event) => event.key === 'Escape' && setTyping(false)}
-            className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
-          />
+          /*
+           * A phone keyboard has no Escape, so the fallback needs a visible
+           * cancel or the user is trapped after a bad paste. Auto-resolve on
+           * a valid address is still the fast path; Add covers everything the
+           * fast path can't reach.
+           */
+          <div className="flex flex-col gap-2">
+            <input
+              autoFocus
+              type="text"
+              spellCheck={false}
+              value={draft}
+              placeholder="Paste contract address"
+              aria-label="Contract address"
+              onChange={(event) => {
+                const value = event.target.value;
+                setDraft(value);
+                if (parseAddress(value.trim())) void add(value.trim());
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setTyping(false);
+                  setDraft('');
+                }
+                if (event.key === 'Enter' && draft.trim()) void add(draft.trim());
+              }}
+              className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTyping(false);
+                  setDraft('');
+                  setError(null);
+                }}
+                className="h-chip flex-1 rounded-control border border-hairline bg-input text-sm font-medium text-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => draft.trim() && void add(draft.trim())}
+                disabled={!draft.trim() || adding}
+                className="h-chip flex-[2] rounded-control bg-cta-bg text-sm font-semibold text-cta-ink active:bg-cta-press disabled:bg-input disabled:text-faint"
+              >
+                {adding ? 'Resolving…' : 'Add'}
+              </button>
+            </div>
+          </div>
         ) : (
           <button
             type="button"

@@ -11,6 +11,17 @@
    belong here and nowhere else.
 --------------------------------------------------------------------------- */
 
+/*
+ * The status-bar inset, exposed as a custom property so screens and tests can
+ * read it. Zero on desktop and in a browser tab; ~47px on notched iPhones in
+ * a standalone PWA. viewportFit: 'cover' + statusBarStyle: 'black-translucent'
+ * (app/layout.tsx) mean without this padding the titles render *under* the
+ * notch.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
 :root,
 [data-theme='dark'] {
   color-scheme: dark;

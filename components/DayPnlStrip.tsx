@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { formatUsd } from '@/lib/format';
 import type { DayPnl } from '@/lib/journal';
@@ -28,9 +29,42 @@ export function DayPnlStrip({
   // Scale to the largest absolute day so the tallest bar just fills its half.
   const peak = Math.max(...days.map((d) => Math.abs(d.pnl)), 1);
 
+  /**
+   * The strip runs 30 days oldest→newest and today sits at the right end. On a
+   * 375px viewport its content is ~1360px, so without positioning it opens
+   * showing day −30 and today is ~930px off-screen — the primary navigation of
+   * the Journal is unreachable until the user drags. useLayoutEffect (not
+   * useEffect) sets the initial scroll before paint so there is no visible
+   * jump. Once armed, it never fires again, so a filter change later cannot
+   * yank the strip back from wherever the user scrolled it.
+   */
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const positioned = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || positioned.current || days.length === 0) return;
+    positioned.current = true;
+
+    if (selected) {
+      const active = el.querySelector<HTMLElement>('[data-active="true"]');
+      // Prefer scrollIntoView so a mid-range selection lands centred rather
+      // than at the right edge; fall back to scrollLeft if the browser doesn't
+      // support scroll-margin the same way inside overflow-x containers.
+      if (active) {
+        active.scrollIntoView({ inline: 'center', block: 'nearest' });
+        return;
+      }
+    }
+    el.scrollLeft = el.scrollWidth;
+  }, [days.length, selected]);
+
   return (
     <div className="border-b border-hairline pb-3.5 pt-0.5">
-      <div className="flex items-stretch gap-0 overflow-x-auto px-gutter">
+      <div
+        ref={scrollRef}
+        className="flex items-stretch gap-0 overflow-x-auto px-gutter"
+      >
         {days.map((day) => {
           const active = day.day === selected;
           const height = day.pnl === 0 ? 0 : Math.max(MIN_BAR, (Math.abs(day.pnl) / peak) * HALF_HEIGHT);
@@ -45,6 +79,7 @@ export function DayPnlStrip({
               onClick={() => onSelect(active ? null : day.day)}
               aria-label={`${day.day}: ${formatUsd(day.pnl, { signed: true })}, ${day.count} trades`}
               aria-pressed={active}
+              data-active={active || undefined}
               className={clsx(
                 'flex shrink-0 flex-col items-center',
                 active ? 'w-[60px] rounded bg-strip-active' : 'w-11'

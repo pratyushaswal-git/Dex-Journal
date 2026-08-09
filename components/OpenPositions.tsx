@@ -117,8 +117,13 @@ export function OpenPositions({
   if (!trades.length) return null;
 
   return (
-    <section className="flex flex-col gap-0.5 border-t border-hairline px-gutter pb-1 pt-3">
-      <div className="flex items-baseline justify-between pb-1.5">
+    /*
+     * The section shrinks and its rows scroll, so a long list takes the space
+     * the screen has rather than pushing the form off the bottom — and its
+     * count line stays put while you scroll through them.
+     */
+    <section className="flex min-h-0 flex-col gap-0.5 border-t border-hairline px-gutter pb-1 pt-3">
+      <div className="flex shrink-0 items-baseline justify-between pb-1.5">
         <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
           Open · {trades.length}
         </span>
@@ -127,17 +132,25 @@ export function OpenPositions({
         </span>
       </div>
 
-      {trades.map((trade) => (
-        <PositionRow
-          key={trade.id}
-          trade={trade}
-          live={prices.get(trade.contract_address)}
-          sourceName={sources.find((s) => s.id === trade.source_id)?.name ?? ''}
-          timezone={timezone}
-          rolloverHour={rolloverHour}
-          onClose={onClose}
-        />
-      ))}
+      {/*
+       * Capped at 42dvh so a long list cannot walk the form up the screen.
+       * Logging speed is the product: the paste target stays in the lower
+       * two-thirds no matter how many positions are open, and the surplus
+       * rows scroll.
+       */}
+      <div className="flex max-h-[42dvh] min-h-0 flex-col gap-0.5 overflow-y-auto">
+        {trades.map((trade) => (
+          <PositionRow
+            key={trade.id}
+            trade={trade}
+            live={prices.get(trade.contract_address)}
+            sourceName={sources.find((s) => s.id === trade.source_id)?.name ?? ''}
+            timezone={timezone}
+            rolloverHour={rolloverHour}
+            onClose={onClose}
+          />
+        ))}
+      </div>
     </section>
   );
 }

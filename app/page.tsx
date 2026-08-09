@@ -108,6 +108,18 @@ export default function QuickLog() {
     [all]
   );
 
+  /**
+   * Open count and deployed capital are facts about *now*, not about today.
+   * `summarise(todaysTrades(…))` counts only positions entered since the
+   * rollover, so three positions held overnight rendered as "0 open · $0
+   * deployed" directly above a list headed "OPEN · 3". Overnight holds are
+   * expected — the row even tints its hold time to say so.
+   */
+  const deployedUsd = useMemo(
+    () => open.reduce((sum, trade) => sum + trade.size_usd, 0),
+    [open]
+  );
+
   // One batched poll covers every open position. Closed trades are never
   // polled — they don't change.
   const openAddresses = useMemo(
@@ -155,7 +167,9 @@ export default function QuickLog() {
   );
 
   return (
-    <AppShell>
+    // One viewport, no page scroll: the form stays where the thumb expects it
+    // and the positions list scrolls inside its own block.
+    <AppShell fill>
       {/* ---- header: today at a glance ---- */}
       <header className="flex items-start justify-between px-gutter pb-0 pt-6 md:items-end md:border-b md:border-hairline md:px-7 md:pb-[18px] md:pt-6">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">New trade</h1>
@@ -167,7 +181,7 @@ export default function QuickLog() {
               Deployed
             </span>
             <span className="text-base">
-              {loading ? '—' : formatUsd(today.deployedUsd)}
+              {loading ? '—' : formatUsd(deployedUsd)}
             </span>
           </span>
           <span className="flex flex-col items-end gap-[3px] md:gap-1">
@@ -183,7 +197,7 @@ export default function QuickLog() {
 
       {/* ---- desktop: form left at 520px, positions right ---- */}
       <div className="hidden min-h-0 flex-1 md:flex">
-        <div className="flex w-[520px] shrink-0 flex-col gap-[18px] border-r border-hairline p-7">
+        <div className="flex w-[520px] shrink-0 flex-col gap-[18px] overflow-y-auto border-r border-hairline p-7">
           <QuickLogForm
             sources={sources ?? []}
             sizePresets={settings.sizePresets}
@@ -210,37 +224,49 @@ export default function QuickLog() {
       {/* ---- mobile ---- */}
       <div className="flex min-h-0 flex-1 flex-col md:hidden">
 
+      {/*
+       * Today's figures belong with the header, not floating in the middle of
+       * the screen. They used to be a `flex-1 justify-center` block, which on
+       * a 812px phone parked them in a void: ~120px of nothing above, ~150px
+       * below, while the open positions were squeezed against the nav. They
+       * now sit directly under the title, and the slack goes to the spacer
+       * below — which yields it to the positions list as that grows.
+       */}
       {!formActive && (
-        <div className="flex flex-1 flex-col justify-center px-gutter">
-          <div className="flex flex-col gap-2.5 opacity-85">
-            <div className="flex justify-between border-b border-rule pb-[9px] font-mono text-xs tabular-nums text-faint">
-              <span>{loading ? '—' : today.count} logged today</span>
-              <span>
-                {loading ? '—' : today.openCount} open ·{' '}
-                {loading ? '—' : formatUsd(today.deployedUsd)} deployed
-              </span>
-            </div>
-            <div className="flex justify-between font-mono text-xs tabular-nums text-faint">
-              <span>win rate {loading ? '—' : formatPercent(today.winRate)}</span>
-              <span>
-                avg{' '}
-                {loading || today.avgMultiple === null
-                  ? '—'
-                  : `${today.avgMultiple >= 1 ? '+' : '−'}${today.avgMultiple.toFixed(2)}x`}
-              </span>
-            </div>
+        <div className="flex flex-col gap-2.5 px-gutter pt-4 opacity-85">
+          <div className="flex justify-between border-b border-rule pb-[9px] font-mono text-xs tabular-nums text-faint">
+            <span>{loading ? '—' : today.count} logged today</span>
+            <span>
+              {loading ? '—' : open.length} open ·{' '}
+              {loading ? '—' : formatUsd(deployedUsd)} deployed
+            </span>
+          </div>
+          <div className="flex justify-between font-mono text-xs tabular-nums text-faint">
+            <span>win rate {loading ? '—' : formatPercent(today.winRate)}</span>
+            <span>
+              avg{' '}
+              {loading || today.avgMultiple === null
+                ? '—'
+                : `${today.avgMultiple >= 1 ? '+' : '−'}${today.avgMultiple.toFixed(2)}x`}
+            </span>
           </div>
         </div>
       )}
 
-      {formActive && <div className="flex-1" />}
+      {/*
+       * The one flexible gap. It keeps the form in the lower half of an empty
+       * screen — the design's "everything interactive below the one-third
+       * line" — and collapses to nothing once there are enough open positions
+       * to want the room.
+       */}
+      <div className="min-h-[24px] flex-1" />
 
       {/*
        * The form clears the nav by more than the design's 12px, because the
        * design's idle state always has an open-positions block in between.
        * With nothing open, that gap is all there is.
        */}
-      <div className="px-gutter pb-6">
+      <div className="shrink-0 px-gutter pb-6">
         <QuickLogForm
           sources={sources ?? []}
           sizePresets={settings.sizePresets}
@@ -260,7 +286,7 @@ export default function QuickLog() {
           sources={sources ?? []}
           timezone={settings.timezone}
           rolloverHour={settings.rolloverHour}
-          deployedUsd={today.deployedUsd}
+          deployedUsd={deployedUsd}
           onClose={setClosing}
         />
       )}

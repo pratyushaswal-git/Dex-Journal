@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { WatchlistList } from '@/lib/types';
 
@@ -11,20 +11,40 @@ import type { WatchlistList } from '@/lib/types';
  * Without it, anything added before a list existed — or added with no list
  * selected — would be unreachable. It leads, then the named lists in creation
  * order, then the + chip.
+ *
+ * List counts render only in the header text (`Runners · 4`), never on the
+ * chips themselves — the design leaves chips bare and the double-render made
+ * chips ~14px wider than drawn, so fewer fit before the overflow scroll kicks
+ * in.
+ *
+ * Delete is a two-tap confirm on the chip itself: long-press (pointer, works
+ * on iOS Safari — onContextMenu does not) arms the chip; the label swaps to
+ * `delete?` for 4s; a second tap deletes. Same idiom as Force resync, so no
+ * modal enters the product. Right-click still works on desktop as a shortcut.
+ * The default list is exempt — without it, new entries would have nowhere to
+ * go.
  */
 
 const NEW_LIST = '__new__';
+const LONG_PRESS_MS = 500;
+const CONFIRM_MS = 4000;
+
+const chipClass = (selected: boolean) =>
+  clsx(
+    'relative flex h-[34px] shrink-0 items-center rounded-control border px-3.5 text-[13px] after:absolute after:-inset-y-[5px] after:-inset-x-[3px] after:content-[""]',
+    selected
+      ? 'border-edge-strong bg-hairline font-medium text-ink'
+      : 'border-hairline bg-surface text-muted'
+  );
 
 export function WatchlistTabs({
   lists,
-  counts,
   selected,
   onSelect,
   onCreate,
   onDelete,
 }: {
   lists: WatchlistList[];
-  counts: Map<string | null, number>;
   selected: string | null;
   onSelect: (listId: string | null) => void;
   onCreate: (name: string) => void;
@@ -32,6 +52,15 @@ export function WatchlistTabs({
 }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
+  const [armed, setArmed] = useState<string | null>(null);
+
+  // Auto-disarm after a beat so a stray long-press doesn't leave a chip in
+  // confirm state forever.
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(null), CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
 
   const submit = () => {
     const trimmed = name.trim();
@@ -45,46 +74,26 @@ export function WatchlistTabs({
       <button
         type="button"
         onClick={() => onSelect(null)}
-        className={clsx(
-          /* Chip stays 34px per the design, but the target grows to 44px with a
- * pseudo-element — see CLAUDE.md Interactions. -inset-y-[5px] gives 44px
- * vertical; -inset-x-[3px] against the 8px gap leaves 2px clear either side. */
-'relative flex h-[34px] shrink-0 items-center after:absolute after:-inset-y-[5px] after:-inset-x-[3px] after:content-[""] rounded-control border px-3.5 text-[13px]',
-          selected === null
-            ? 'border-edge-strong bg-hairline font-medium text-ink'
-            : 'border-hairline bg-surface text-muted'
-        )}
+        className={chipClass(selected === null)}
       >
         All
       </button>
 
       {lists.map((list) => (
-        <button
+        <ListChip
           key={list.id}
-          type="button"
-          onClick={() => onSelect(list.id)}
-          // Long-press deletes; there is no room for an × on every chip and
-          // the design does not show one. The default list is exempt —
-          // without it, new entries would have nowhere to go.
-          onContextMenu={(event) => {
-            event.preventDefault();
-            if (!list.is_default) onDelete(list.id);
+          list={list}
+          selected={selected === list.id}
+          armed={armed === list.id}
+          onSelect={() => onSelect(list.id)}
+          onArm={() => {
+            if (!list.is_default) setArmed(list.id);
           }}
-          className={clsx(
-            /* Chip stays 34px per the design, but the target grows to 44px with a
- * pseudo-element — see CLAUDE.md Interactions. -inset-y-[5px] gives 44px
- * vertical; -inset-x-[3px] against the 8px gap leaves 2px clear either side. */
-'relative flex h-[34px] shrink-0 items-center after:absolute after:-inset-y-[5px] after:-inset-x-[3px] after:content-[""] gap-1.5 rounded-control border px-3.5 text-[13px]',
-            selected === list.id
-              ? 'border-edge-strong bg-hairline font-medium text-ink'
-              : 'border-hairline bg-surface text-muted'
-          )}
-        >
-          <span>{list.name}</span>
-          <span className="font-mono text-[11px] text-faint">
-            {counts.get(list.id) ?? 0}
-          </span>
-        </button>
+          onConfirmDelete={() => {
+            setArmed(null);
+            onDelete(list.id);
+          }}
+        />
       ))}
 
       {creating ? (
@@ -117,5 +126,72 @@ export function WatchlistTabs({
         </button>
       )}
     </div>
+  );
+}
+
+function ListChip({
+  list,
+  selected,
+  armed,
+  onSelect,
+  onArm,
+  onConfirmDelete,
+}: {
+  list: WatchlistList;
+  selected: boolean;
+  armed: boolean;
+  onSelect: () => void;
+  onArm: () => void;
+  onConfirmDelete: () => void;
+}) {
+  const pressTimer = useRef<number | null>(null);
+  // If the long-press fired, the pointerup that follows should not also
+  // trigger select — the user meant to arm, not switch lists.
+  const suppressClick = useRef(false);
+
+  const clearTimer = () => {
+    if (pressTimer.current !== null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => {
+        // Only primary pointer, and only if the chip isn't already armed —
+        // once armed a tap should confirm, not re-arm.
+        if (event.button !== 0 || armed || list.is_default) return;
+        suppressClick.current = false;
+        pressTimer.current = window.setTimeout(() => {
+          suppressClick.current = true;
+          pressTimer.current = null;
+          onArm();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerUp={clearTimer}
+      onPointerCancel={clearTimer}
+      onPointerLeave={clearTimer}
+      onClick={() => {
+        if (suppressClick.current) {
+          suppressClick.current = false;
+          return;
+        }
+        if (armed) {
+          onConfirmDelete();
+          return;
+        }
+        onSelect();
+      }}
+      // Right-click stays for desktop.
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (!list.is_default) onArm();
+      }}
+      className={chipClass(selected)}
+    >
+      {armed ? 'delete?' : list.name}
+    </button>
   );
 }

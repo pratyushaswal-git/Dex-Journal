@@ -64,16 +64,6 @@ export default function WatchlistPage() {
   // the counts and the filter.
   const listIdOf = (entry: WatchlistEntry) => entry.list_id ?? null;
 
-  // Counts are per list, so a chip can read `Runners · 4`.
-  const counts = useMemo(() => {
-    const map = new Map<string | null, number>();
-    for (const entry of all) {
-      const key = listIdOf(entry);
-      map.set(key, (map.get(key) ?? 0) + 1);
-    }
-    return map;
-  }, [all]);
-
   const list = useMemo(
     () =>
       activeList === null ? all : all.filter((e) => listIdOf(e) === activeList),
@@ -236,7 +226,6 @@ export default function WatchlistPage() {
 
       <WatchlistTabs
         lists={namedLists}
-        counts={counts}
         selected={activeList}
         onSelect={setActiveList}
         onCreate={(name) => void createList(name)}
@@ -325,7 +314,7 @@ export default function WatchlistPage() {
         {missed && (
           <p className="px-gutter py-[18px] font-mono text-[11px] leading-relaxed text-faint md:hidden">
             Missed on watched:{' '}
-            <span className={missed.total >= 0 ? 'text-muted' : 'text-muted'}>
+            <span className="text-muted">
               {formatUsd(missed.total, { signed: true })}
             </span>{' '}
             at {formatUsd(missed.size)} each
@@ -367,7 +356,7 @@ export default function WatchlistPage() {
                 }
                 if (event.key === 'Enter' && draft.trim()) void add(draft.trim());
               }}
-              className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+              className="h-row w-full rounded-field border border-hairline bg-surface px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
             />
             <div className="flex gap-2">
               <button

@@ -40,7 +40,7 @@ function offsetLabel(timeZone: string): string {
 
 export default function SettingsPage() {
   const settings = useSettings();
-  const { choice, setChoice } = useTheme();
+  const { choice, resolved, setChoice } = useTheme();
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [editingPreset, setEditingPreset] = useState<number | null>(null);
   const [presetDraft, setPresetDraft] = useState('');
@@ -178,39 +178,55 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {/*
+           * Biometric unlock is designed but not built. The old row was a span
+           * at opacity 0.4 (invisible in daylight), with the explanation in a
+           * title attribute (tooltips don't exist on touch) and aria-disabled
+           * on a span (inert). Real disabled button, full contrast, visible
+           * caption below.
+           */}
           <Row label="Biometric unlock">
-            <span
-              aria-disabled
-              title="Designed, not built — see the backlog"
-              className="flex h-[26px] w-11 items-center rounded-[13px] border border-hairline bg-surface px-[3px] opacity-40"
+            <button
+              type="button"
+              disabled
+              aria-label="Biometric unlock — designed, not built yet"
+              className="flex h-[26px] w-11 items-center rounded-full border border-hairline bg-surface px-[3px]"
             >
               <span className="h-5 w-5 rounded-full bg-edge" />
-            </span>
+            </button>
           </Row>
+          <Caption>designed, not built yet</Caption>
         </Section>
 
         {/* ---- Appearance ---- */}
         <Section title="Appearance">
           <Row label="Theme" tall>
             <span className="flex gap-1 rounded-field border border-hairline bg-surface p-[3px]">
-              {(['dark', 'light'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setChoice(option as ThemeChoice)}
-                  aria-pressed={choice === option}
-                  className={clsx(
-                    'flex h-chip items-center rounded px-[18px] text-sm capitalize',
-                    // While the stored value is `system`, neither segment reads
-                    // as selected — the caption explains why.
-                    choice === option
-                      ? 'border border-edge-strong bg-hairline font-medium text-ink'
-                      : 'text-muted'
-                  )}
-                >
-                  {option}
-                </button>
-              ))}
+              {(['dark', 'light'] as const).map((option) => {
+                // The design has no third state; always one segment reads as
+                // filled. On System, the segment that is *actually* in effect
+                // is shown filled, and the caption below carries the signal
+                // that it isn't pinned. aria-pressed still tracks the pinned
+                // choice so a screen reader can tell the two apart.
+                const pinned = choice === option;
+                const active = pinned || (choice === 'system' && resolved === option);
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setChoice(option as ThemeChoice)}
+                    aria-pressed={pinned}
+                    className={clsx(
+                      'flex h-chip items-center rounded px-[18px] text-sm capitalize',
+                      active
+                        ? 'border border-edge-strong bg-hairline font-medium text-ink'
+                        : 'text-muted'
+                    )}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
             </span>
           </Row>
           <Caption>
@@ -226,19 +242,28 @@ export default function SettingsPage() {
 
         {/* ---- Trading day ---- */}
         <Section title="Trading day">
+          {/*
+           * The design puts a `›` on this row so it reads as a control; the
+           * static RowValue used elsewhere has none. Without it Timezone was
+           * pixel-identical to Last sync / Pending. Absolutely positioned so
+           * the transparent select still fills its 52px hit box.
+           */}
           <Row label="Timezone">
-            <select
-              value={settings.timezone}
-              onChange={(e) => void saveSettings({ timezone: e.target.value })}
-              aria-label="Timezone"
-              className="-my-3 h-[52px] bg-transparent text-right font-mono text-[13px] text-muted outline-none"
-            >
-              {TIMEZONES.map((zone) => (
-                <option key={zone} value={zone}>
-                  {offsetLabel(zone)}
-                </option>
-              ))}
-            </select>
+            <span className="relative -my-3 flex h-[52px] items-center">
+              <select
+                value={settings.timezone}
+                onChange={(e) => void saveSettings({ timezone: e.target.value })}
+                aria-label="Timezone"
+                className="h-full bg-transparent pr-4 text-right font-mono text-[13px] text-muted outline-none"
+              >
+                {TIMEZONES.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {offsetLabel(zone)}
+                  </option>
+                ))}
+              </select>
+              <span aria-hidden className="pointer-events-none absolute right-0 font-mono text-[13px] text-muted">›</span>
+            </span>
           </Row>
 
           <Row label="Day rolls over at">
@@ -260,7 +285,7 @@ export default function SettingsPage() {
 
         </div>
 
-        <div className="md:px-7 md:py-[22px]">
+        <div className="flex flex-col md:px-7 md:py-[22px]">
         {/* ---- Size presets ---- */}
         <Section title="Size presets">
           <div className="flex gap-2 border-t border-rule px-gutter pb-1.5 pt-3.5 md:px-0">
@@ -384,7 +409,13 @@ export default function SettingsPage() {
           {syncState?.lastError && <Caption>last error · {syncState.lastError}</Caption>}
         </Section>
 
-        <p className="px-gutter pt-6 font-mono text-[11px] leading-relaxed text-faint md:px-0">
+        {/*
+         * The disclaimer is drawn as a footer with a hairline above and
+         * `margin-top: auto` pinning it to the bottom of the column. Without
+         * `mt-auto` it reads as a trailing sentence after Sync; the column is
+         * now a flex-col so `mt-auto` has something to push against.
+         */}
+        <p className="mt-auto border-t border-hairline px-gutter pt-[18px] font-mono text-[11px] leading-relaxed text-faint md:px-0">
           P&amp;L is gross. Priority fees, slippage and platform fees are not deducted.
         </p>
 

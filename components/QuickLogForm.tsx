@@ -249,7 +249,7 @@ export function QuickLogForm({
           onKeyDown={(event) => {
             if (event.key === 'Escape') setState({ kind: 'idle' });
           }}
-          className="h-row w-full rounded-field border border-hairline bg-input px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+          className="h-row w-full rounded-field border border-hairline bg-surface px-4 font-mono text-[13px] text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
         />
       ) : state.kind === 'resolving' || state.kind === 'no_pair' ? (
         /*

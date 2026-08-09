@@ -104,7 +104,7 @@ export function SourcesSection({
             setDraft('');
             setMode({ kind: 'adding' });
           }}
-          className='relative flex items-center px-3 py-3 font-sans text-[10px] normal-case tracking-normal text-muted after:absolute after:-inset-y-3 after:inset-x-0 after:content-[""]'
+          className='relative flex items-center px-3 py-3 text-[10px] normal-case tracking-normal text-muted after:absolute after:-inset-y-3 after:inset-x-0 after:content-[""]'
         >
           + add
         </button>

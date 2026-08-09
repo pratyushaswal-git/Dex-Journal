@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import clsx from 'clsx';
 import { db } from '@/lib/db';
+import { tzOffset } from '@/lib/format';
 import { DEFAULT_SETTINGS, saveSettings, useSettings } from '@/lib/settings';
 import { forceResync, subscribeToSync, sync, type SyncState } from '@/lib/sync';
 import { retryDead } from '@/lib/outbox';
@@ -33,16 +34,8 @@ const TIMEZONES = [
 ];
 
 function offsetLabel(timeZone: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone,
-      timeZoneName: 'shortOffset',
-    }).formatToParts(new Date());
-    const offset = parts.find((p) => p.type === 'timeZoneName')?.value ?? '';
-    return `${offset} · ${timeZone.split('/').pop()?.replace(/_/g, ' ')}`;
-  } catch {
-    return timeZone;
-  }
+  const offset = tzOffset(timeZone);
+  return offset ? `${offset} · ${timeZone.split('/').pop()?.replace(/_/g, ' ')}` : timeZone;
 }
 
 export default function SettingsPage() {

@@ -96,3 +96,35 @@ export function formatClock(iso: string, timeZone: string): string {
     timeZone,
   }).format(new Date(iso));
 }
+
+/**
+ * 2026-08-09 — a bare ISO date in the trading timezone, so trade_day
+ * arithmetic (which rolls at 5am local) is legible without a clock.
+ */
+export function formatDate(iso: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone,
+  }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/**
+ * UTC+5:30 — the timezone's shortOffset, used everywhere a hand-typed or
+ * displayed timestamp needs to say which zone it is in. Not a clock value;
+ * only what the offset would be right now.
+ */
+export function tzOffset(timeZone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(new Date());
+    return parts.find((p) => p.type === 'timeZoneName')?.value ?? '';
+  } catch {
+    return '';
+  }
+}

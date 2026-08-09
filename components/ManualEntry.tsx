@@ -185,7 +185,7 @@ export function ManualEntry({
           </span>
           <span className="text-xl font-semibold tracking-[-0.015em]">Past trade</span>
         </span>
-        <button type="button" onClick={onCancel} className="text-sm text-muted">
+        <button type="button" onClick={onCancel} className="-my-3 -mr-3 py-3 pl-3 pr-3 text-sm text-muted">
           Cancel
         </button>
       </header>

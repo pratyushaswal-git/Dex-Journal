@@ -132,11 +132,16 @@ export function TradeDetail({
      */
     <div className="fixed inset-x-0 top-0 z-40 overflow-y-auto bg-page bottom-[calc(62px+max(env(safe-area-inset-bottom),10px))] md:inset-0 md:z-50 md:grid md:place-items-center md:bg-deep/70 md:p-8">
       <div className="w-full md:max-w-[520px] md:overflow-hidden md:rounded-card md:border md:border-hairline md:bg-page">
+      {/*
+       * Both header controls sit at 44px via padding, so a mis-tap 6px from
+       * a destructive Delete no longer costs a row. Their visual placement
+       * inside a 44px header hasn't moved.
+       */}
       <header className="flex items-center justify-between border-b border-hairline px-gutter pb-3 pt-6 md:pt-5">
-        <button type="button" onClick={onClose} className="text-sm text-muted">
+        <button type="button" onClick={onClose} className="-my-3 -ml-3 py-3 pl-3 pr-3 text-sm text-muted">
           ← Journal
         </button>
-        <button type="button" onClick={() => void remove()} className="text-sm text-loss">
+        <button type="button" onClick={() => void remove()} className="-my-3 -mr-3 py-3 pl-3 pr-3 text-sm text-muted">
           Delete
         </button>
       </header>
@@ -182,12 +187,16 @@ export function TradeDetail({
                 onKeyDown={(e) => e.key === 'Enter' && void saveSize()}
                 className="w-20 bg-transparent text-right font-mono text-[13px] text-ink outline-none"
               />
-              <button type="button" onClick={() => void saveSize()} className="text-xs text-muted">
+              <button type="button" onClick={() => void saveSize()} className="-my-3 py-3 pl-2 text-xs text-muted">
                 save
               </button>
             </span>
           ) : (
-            <button type="button" onClick={() => setEditingSize(true)}>
+            <button
+              type="button"
+              onClick={() => setEditingSize(true)}
+              className="-my-3 min-w-[44px] px-3 py-3 text-right"
+            >
               {formatUsd(trade.size_usd)}
             </button>
           )}
@@ -234,7 +243,7 @@ export function TradeDetail({
                 setNoteDirty(false);
               }
             }}
-            className="w-full bg-transparent text-right font-sans text-[13px] text-ink outline-none placeholder:text-faint"
+            className="-my-3 h-[44px] w-full bg-transparent px-1 text-right font-sans text-[13px] text-ink outline-none placeholder:text-faint"
           />
         </Row>
       </div>

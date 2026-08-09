@@ -182,8 +182,13 @@ export default function LoginPage() {
           </button>
         ))}
 
-        {/* Biometric unlock is designed but not built — see the backlog. */}
-        <span className="flex h-[66px] items-center justify-center font-mono text-xs text-faint opacity-40 md:h-[60px]">
+        {/*
+         * Biometric unlock is designed but not built — see the backlog.
+         * `--faint` alone reads as the design's disabled label at ~4:1 on
+         * `--page`; adding opacity-40 dropped it to ~1.6:1 and made it
+         * effectively invisible in daylight.
+         */}
+        <span className="flex h-[66px] items-center justify-center font-mono text-xs text-faint md:h-[60px]">
           face id
         </span>
 

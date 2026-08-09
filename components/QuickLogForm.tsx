@@ -209,18 +209,16 @@ export function QuickLogForm({
             reads clipboard
           </p>
           {/*
-           * The design draws this as the tail of the caption. An invisible
-           * pseudo-element hit area obeyed the 44px rule on paper but read as
-           * plain text — nothing said "tap me", there was no press feedback,
-           * and the invisible box overhung the paste target above it, so taps
-           * meant for the bottom of that button opened backfill instead. It is
-           * now a real 44px control: same mono type, quiet border, visible
-           * press state, and no overlap with anything.
+           * Design draws this as the tail of the caption. The 44px target
+           * comes from padding (44px tall inside a 44px hit box), and the
+           * press state gives visible feedback — but the box has no border,
+           * so it reads as the caption line the design wanted rather than
+           * as a second control competing with the paste target above.
            */}
           <button
             type="button"
             onClick={() => onManual?.()}
-            className="mx-auto flex h-chip items-center rounded-control border border-hairline px-5 font-mono text-[11px] tracking-[0.04em] text-muted active:bg-sunken active:text-ink"
+            className="mx-auto flex h-chip items-center rounded-control px-5 font-mono text-[11px] tracking-[0.04em] text-muted active:bg-sunken active:text-ink"
           >
             manual entry ↓
           </button>
@@ -257,7 +255,7 @@ export function QuickLogForm({
           ) : state.kind === 'no_pair' ? (
             <span className="text-[11px] text-warn">no pair</span>
           ) : (
-            <button type="button" onClick={clear} className="text-[11px] text-faint">
+            <button type="button" onClick={clear} className="-my-3 py-3 text-[11px] text-faint">
               clear
             </button>
           )}

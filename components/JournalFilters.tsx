@@ -85,7 +85,7 @@ export function JournalFilters({
           <button
             type="button"
             onClick={() => onChange(DEFAULT_FILTERS)}
-            className="font-mono text-xs text-muted"
+            className="-my-3 py-3 font-mono text-xs text-muted"
           >
             reset
           </button>

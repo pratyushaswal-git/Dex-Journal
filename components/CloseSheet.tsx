@@ -77,7 +77,7 @@ export function CloseSheet({
               {trade.chain} · {sourceName} · held {formatDuration(holdMins(trade))}
             </span>
           </span>
-          <button type="button" onClick={onDone} className="text-sm text-muted">
+          <button type="button" onClick={onDone} className="-my-3 py-3 text-sm text-muted">
             Close
           </button>
         </div>

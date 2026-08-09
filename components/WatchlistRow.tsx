@@ -53,11 +53,20 @@ export function WatchlistRow({
 
   return (
     <div className="flex flex-col gap-3 border-b border-rule px-gutter py-4">
+      {/*
+       * The row is the only route to Log trade and remove — the design draws
+       * one row permanently expanded, so nothing here signals interactivity
+       * on its own. A pressable full-width button with a rotating chevron on
+       * the right earns that signal without changing the row's silhouette.
+       * 120ms is allowed off the log form.
+       */}
       <button
         type="button"
         onClick={onToggle}
-        className="flex items-start justify-between text-left"
+        aria-expanded={expanded}
+        className="-mx-1 flex w-[calc(100%+8px)] items-center justify-between gap-3 rounded-control px-1 py-1 text-left transition-colors active:bg-sunken"
       >
+        <span className="flex flex-1 items-start justify-between gap-3">
         <span className="flex flex-col gap-1.5">
           <span className="flex items-baseline gap-[9px]">
             <span className="text-base font-semibold tracking-[0.03em]">
@@ -94,6 +103,17 @@ export function WatchlistRow({
             {live ? formatPrice(live.price) : ''}
           </span>
         </span>
+        </span>
+        <svg
+          aria-hidden
+          viewBox="0 0 12 12"
+          width="12"
+          height="12"
+          style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 120ms' }}
+          className="shrink-0 text-faint"
+        >
+          <path d="M2 4 L6 8 L10 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
 
       {entry.note && (

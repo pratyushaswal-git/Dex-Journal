@@ -92,7 +92,7 @@ export function SourcesSection({
   };
 
   const fieldClass =
-    'h-9 flex-1 rounded-control border border-focus bg-input px-3 text-sm text-ink shadow-focus outline-none placeholder:text-faint';
+    'h-chip flex-1 rounded-control border border-focus bg-input px-3 text-sm text-ink shadow-focus outline-none placeholder:text-faint';
 
   return (
     <Section
@@ -104,7 +104,7 @@ export function SourcesSection({
             setDraft('');
             setMode({ kind: 'adding' });
           }}
-          className="font-sans text-[10px] normal-case tracking-normal text-muted"
+          className='relative flex items-center px-3 py-3 font-sans text-[10px] normal-case tracking-normal text-muted after:absolute after:-inset-y-3 after:inset-x-0 after:content-[""]'
         >
           + add
         </button>
@@ -127,7 +127,7 @@ export function SourcesSection({
           <button
             type="button"
             onClick={() => void submitDraft()}
-            className="h-9 rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink"
+            className="h-chip rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink"
           >
             Add
           </button>
@@ -157,7 +157,7 @@ export function SourcesSection({
               <button
                 type="button"
                 onClick={() => void submitDraft()}
-                className="h-9 rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink"
+                className="h-chip rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink"
               >
                 Save
               </button>
@@ -190,7 +190,7 @@ export function SourcesSection({
               <button
                 type="button"
                 onClick={() => setMode({ kind: 'idle' })}
-                className="font-mono text-xs text-muted"
+                className="-my-3 py-3 pl-2 font-mono text-xs text-muted"
               >
                 cancel
               </button>
@@ -212,9 +212,15 @@ export function SourcesSection({
               {archived ? `${count} · archived` : `${count} ${count === 1 ? 'trade' : 'trades'}`}
             </span>
 
-            <span className="flex gap-3 font-mono text-xs">
+            {/*
+             * The rename/merge span still reads as one text run — 12px mono in
+             * --muted with a · separator — but each button now takes a 44px
+             * vertical hit area via -my-3/py-3 without displacing anything.
+             * The row is h-row-backfill (50px), so the padding sits inside.
+             */}
+            <span className="flex items-center gap-3 font-mono text-xs">
               {archived ? (
-                <button type="button" onClick={() => void setArchived(source, true)} className="text-muted">
+                <button type="button" onClick={() => void setArchived(source, true)} className="-my-3 py-3 pl-2 text-muted">
                   restore
                 </button>
               ) : source.kind === 'self' ? (
@@ -229,7 +235,7 @@ export function SourcesSection({
                       setDraft(source.name);
                       setMode({ kind: 'renaming', id: source.id });
                     }}
-                    className="text-muted"
+                    className="-my-3 py-3 pl-2 text-muted"
                   >
                     rename
                   </button>
@@ -237,7 +243,7 @@ export function SourcesSection({
                   <button
                     type="button"
                     onClick={() => setMode({ kind: 'merging', id: source.id })}
-                    className="text-muted"
+                    className="-my-3 py-3 pr-2 text-muted"
                   >
                     merge
                   </button>

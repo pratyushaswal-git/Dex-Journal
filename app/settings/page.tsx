@@ -134,7 +134,7 @@ export default function SettingsPage() {
                 setPinOpen((open) => !open);
                 setPinState('idle');
               }}
-              className="font-mono text-[13px] text-muted"
+              className="-my-3 py-3 pl-3 font-mono text-[13px] text-muted"
             >
               {pinOpen ? 'cancel' : 'change ›'}
             </button>
@@ -151,7 +151,7 @@ export default function SettingsPage() {
                   onChange={(e) => setPinCurrent(e.target.value.replace(/\D/g, ''))}
                   placeholder="current"
                   aria-label="Current PIN"
-                  className="h-9 flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+                  className="h-chip flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
                 />
                 <input
                   type="password"
@@ -161,13 +161,13 @@ export default function SettingsPage() {
                   onChange={(e) => setPinNext(e.target.value.replace(/\D/g, ''))}
                   placeholder="new"
                   aria-label="New PIN"
-                  className="h-9 flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
+                  className="h-chip flex-1 rounded-control border border-hairline bg-input px-3 text-center font-mono text-sm text-ink outline-none placeholder:text-faint focus:border-focus focus:shadow-focus"
                 />
                 <button
                   type="button"
                   onClick={() => void changePin()}
                   disabled={pinCurrent.length < 4 || pinNext.length < 4 || pinState === 'saving'}
-                  className="h-9 rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink disabled:bg-input disabled:text-faint"
+                  className="h-chip rounded-control bg-cta-bg px-4 text-sm font-semibold text-cta-ink disabled:bg-input disabled:text-faint"
                 >
                   Save
                 </button>
@@ -224,7 +224,7 @@ export default function SettingsPage() {
             {choice === 'system' ? (
               'follows the system by default'
             ) : (
-              <button type="button" onClick={() => setChoice('system')} className="underline underline-offset-2">
+              <button type="button" onClick={() => setChoice('system')} className="-my-3 py-3 underline underline-offset-2">
                 follow the system again
               </button>
             )}
@@ -238,7 +238,7 @@ export default function SettingsPage() {
               value={settings.timezone}
               onChange={(e) => void saveSettings({ timezone: e.target.value })}
               aria-label="Timezone"
-              className="bg-transparent text-right font-mono text-[13px] text-muted outline-none"
+              className="-my-3 h-[52px] bg-transparent text-right font-mono text-[13px] text-muted outline-none"
             >
               {TIMEZONES.map((zone) => (
                 <option key={zone} value={zone}>
@@ -253,7 +253,7 @@ export default function SettingsPage() {
               value={settings.rolloverHour}
               onChange={(e) => void saveSettings({ rolloverHour: Number(e.target.value) })}
               aria-label="Rollover hour"
-              className="bg-transparent text-right font-mono text-[15px] tabular-nums text-ink outline-none"
+              className="-my-3 h-[52px] bg-transparent text-right font-mono text-[15px] tabular-nums text-ink outline-none"
             >
               {Array.from({ length: 24 }, (_, hour) => (
                 <option key={hour} value={hour}>
@@ -346,7 +346,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void retryDead().then(() => sync())}
-                  className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+                  className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
                 >
                   Retry
                 </button>
@@ -358,7 +358,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => void sync()}
-              className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+              className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
             >
               {syncState?.running ? 'Syncing…' : 'Sync'}
             </button>
@@ -381,7 +381,7 @@ export default function SettingsPage() {
                 setConfirmResync(false);
                 void forceResync();
               }}
-              className="h-9 rounded-control border border-hairline bg-input px-4 text-sm font-medium"
+              className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
             >
               {confirmResync ? 'Confirm?' : 'Resync'}
             </button>
@@ -399,7 +399,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => void saveSettings({ sizePresets: DEFAULT_SETTINGS.sizePresets })}
-            className="px-gutter pt-3 text-left font-mono text-[11px] text-muted underline underline-offset-2 md:px-0"
+            className="px-gutter py-3 pt-6 text-left font-mono text-[11px] text-muted underline underline-offset-2 md:px-0"
           >
             reset presets
           </button>

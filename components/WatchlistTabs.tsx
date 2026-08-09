@@ -46,7 +46,10 @@ export function WatchlistTabs({
         type="button"
         onClick={() => onSelect(null)}
         className={clsx(
-          'flex h-[34px] shrink-0 items-center rounded-control border px-3.5 text-[13px]',
+          /* Chip stays 34px per the design, but the target grows to 44px with a
+ * pseudo-element — see CLAUDE.md Interactions. -inset-y-[5px] gives 44px
+ * vertical; -inset-x-[3px] against the 8px gap leaves 2px clear either side. */
+'relative flex h-[34px] shrink-0 items-center after:absolute after:-inset-y-[5px] after:-inset-x-[3px] after:content-[""] rounded-control border px-3.5 text-[13px]',
           selected === null
             ? 'border-edge-strong bg-hairline font-medium text-ink'
             : 'border-hairline bg-surface text-muted'
@@ -68,7 +71,10 @@ export function WatchlistTabs({
             if (!list.is_default) onDelete(list.id);
           }}
           className={clsx(
-            'flex h-[34px] shrink-0 items-center gap-1.5 rounded-control border px-3.5 text-[13px]',
+            /* Chip stays 34px per the design, but the target grows to 44px with a
+ * pseudo-element — see CLAUDE.md Interactions. -inset-y-[5px] gives 44px
+ * vertical; -inset-x-[3px] against the 8px gap leaves 2px clear either side. */
+'relative flex h-[34px] shrink-0 items-center after:absolute after:-inset-y-[5px] after:-inset-x-[3px] after:content-[""] gap-1.5 rounded-control border px-3.5 text-[13px]',
             selected === list.id
               ? 'border-edge-strong bg-hairline font-medium text-ink'
               : 'border-hairline bg-surface text-muted'
@@ -105,7 +111,7 @@ export function WatchlistTabs({
           onClick={() => setCreating(true)}
           aria-label="New list"
           data-testid={NEW_LIST}
-          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-control border border-dashed border-edge text-base text-muted"
+          className='relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-control border border-dashed border-edge text-base text-muted after:absolute after:-inset-y-[5px] after:-inset-x-[5px] after:content-[""]'
         >
           +
         </button>

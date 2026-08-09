@@ -100,7 +100,7 @@ export default function JournalPage() {
         <button
           type="button"
           onClick={() => setShowFilters(true)}
-          className="font-mono text-sm text-muted"
+          className="-my-3 -mr-3 py-3 pl-3 pr-3 font-mono text-sm text-muted"
         >
           filters{activeCount > 0 ? ` · ${activeCount}` : ''}
         </button>

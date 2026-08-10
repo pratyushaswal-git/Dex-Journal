@@ -213,13 +213,20 @@ export default function WatchlistPage() {
               <span className="text-muted">{formatUsd(missed.total, { signed: true })}</span>
             </span>
           )}
+          {/*
+           * Header paste is now present on both widths — the bottom paste
+           * target stays on mobile for thumb reach on a long list, this one
+           * catches you when you're already at the top. Same 44px height
+           * either way; desktop keeps the wider dashed rectangle.
+           */}
           <button
             type="button"
             onClick={paste}
             disabled={adding}
-            className="hidden h-[38px] items-center rounded-control border border-dashed border-edge px-4 text-sm text-muted disabled:opacity-50 md:flex"
+            className="flex h-chip items-center rounded-control border border-dashed border-edge px-3.5 text-[13px] text-muted disabled:opacity-50 md:h-[38px] md:px-4 md:text-sm"
           >
-            {adding ? 'Resolving…' : 'Paste to watch'}
+            {adding ? 'Resolving…' : 'Paste'}
+            <span className="hidden md:inline">&nbsp;to watch</span>
           </button>
         </span>
       </header>

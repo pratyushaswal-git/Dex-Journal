@@ -60,7 +60,16 @@ export function DayPnlStrip({
   }, [days.length, selected]);
 
   return (
-    <div className="border-b border-hairline pb-3.5 pt-0.5">
+    <div className="border-b border-hairline pb-3.5 pt-3">
+      {/*
+       * A one-line label above the strip so the two-digit day numbers below
+       * read as dates, not indices. Kept quiet — same treatment as other
+       * micro-labels in the app.
+       */}
+      <div className="flex items-baseline justify-between px-gutter pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-faint">
+        <span>P&amp;L · last {days.length} days</span>
+        <span>tap a bar to filter</span>
+      </div>
       <div
         ref={scrollRef}
         className="flex items-stretch gap-0 overflow-x-auto px-gutter"

@@ -79,10 +79,12 @@ export default function JournalPage() {
     [filtered, settings.timezone, settings.rolloverHour]
   );
 
-  // The strip always shows the unfiltered 30 days — it is how you navigate to
-  // a day, so filtering it by the current day would collapse it to one bar.
+  // The strip always shows unfiltered days — it is how you navigate to a day,
+  // so filtering it by the current day would collapse it to one bar. 7 days
+  // is enough to see the shape of a week at a glance without needing to
+  // scroll; longer histories live in the Journal itself.
   const days = useMemo(
-    () => dailyPnl(all, settings.timezone, settings.rolloverHour, 30),
+    () => dailyPnl(all, settings.timezone, settings.rolloverHour, 7),
     [all, settings.timezone, settings.rolloverHour]
   );
 

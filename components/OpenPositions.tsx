@@ -131,7 +131,7 @@ export function OpenPositions({
      * the screen has rather than pushing the form off the bottom — and its
      * count line stays put while you scroll through them.
      */
-    <section className="flex min-h-0 flex-col gap-0.5 border-t border-hairline px-gutter pb-1 pt-3">
+    <section className="mt-5 flex min-h-0 flex-col gap-0.5 border-t border-hairline px-gutter pb-1 pt-3">
       <div className="flex shrink-0 items-baseline justify-between pb-1.5">
         <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
           Open · {trades.length}

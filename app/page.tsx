@@ -235,24 +235,37 @@ export default function QuickLog() {
        * now sit directly under the title, and the slack goes to the spacer
        * below — which yields it to the positions list as that grows.
        */}
+      {/*
+       * Four stat tiles on --sunken with the same shape the Journal's summary
+       * bar uses — one label, one figure per tile, mono figures with tabular
+       * nums so they align. The two-line caption strip read as prose; this
+       * reads as structured data, which is what it is. Deployed lives on the
+       * OPEN header's right side already, so it isn't duplicated here.
+       */}
       {!formActive && (
-        <div className="flex flex-col gap-2.5 px-gutter pt-4 opacity-85">
-          <div className="flex justify-between border-b border-rule pb-[9px] font-mono text-xs tabular-nums text-faint">
-            <span>{loading ? '—' : today.count} logged today</span>
-            <span>
-              {loading ? '—' : open.length} open ·{' '}
-              {loading ? '—' : formatUsd(deployedUsd)} deployed
-            </span>
-          </div>
-          <div className="flex justify-between font-mono text-xs tabular-nums text-faint">
-            <span>win rate {loading ? '—' : formatPercent(today.winRate)}</span>
-            <span>
-              avg{' '}
-              {loading || today.avgMultiple === null
-                ? '—'
-                : `${today.avgMultiple >= 1 ? '+' : '−'}${today.avgMultiple.toFixed(2)}x`}
-            </span>
-          </div>
+        <div className="mt-4 grid grid-cols-4 gap-2 border-y border-hairline bg-sunken px-gutter py-3 font-mono tabular-nums">
+          {(() => {
+            const avg = today.avgMultiple;
+            const tiles: [string, string][] = [
+              ['Logged', loading ? '—' : String(today.count)],
+              ['Open', loading ? '—' : String(open.length)],
+              ['Win', loading ? '—' : formatPercent(today.winRate)],
+              [
+                'Avg mult',
+                loading || avg === null
+                  ? '—'
+                  : `${avg >= 1 ? '+' : '−'}${avg.toFixed(2)}x`,
+              ],
+            ];
+            return tiles.map(([label, value]) => (
+              <span key={label} className="flex flex-col gap-[5px]">
+                <span className="font-sans text-[9px] uppercase tracking-[0.1em] text-faint">
+                  {label}
+                </span>
+                <span className="text-sm text-ink">{value}</span>
+              </span>
+            ));
+          })()}
         </div>
       )}
 

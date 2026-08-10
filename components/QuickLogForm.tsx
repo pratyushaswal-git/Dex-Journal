@@ -5,8 +5,8 @@ import clsx from 'clsx';
 import { parseAddress, truncateAddress } from '@/lib/address';
 import { type ResolvedToken } from '@/lib/dexscreener';
 import { prime, takePrimed, watchClipboard } from '@/lib/clipboard';
-import { cacheToken } from '@/lib/db';
-import { putTrade } from '@/lib/outbox';
+import { cacheToken } from '@/lib/tokenCache';
+import { useTradeMutations } from '@/lib/resources';
 import { formatDuration, formatMcap, formatUsd } from '@/lib/format';
 import { holdMins, liveMultiple } from '@/lib/metrics';
 import { Multiple } from '@/components/Multiple';
@@ -68,6 +68,8 @@ export function QuickLogForm({
   const [size, setSize] = useState<number | null>(sizePresets[0] ?? null);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { create: createTrade } = useTradeMutations();
   /** Guards against a slow earlier lookup overwriting a newer one. */
   const sequence = useRef(0);
 
@@ -100,9 +102,9 @@ export function QuickLogForm({
 
     if (result.status === 'ok') {
       setState({ kind: 'resolved', token: result.token });
-      // Immutable metadata, cached forever — a repeat trade on this token
-      // fetches price only.
-      void cacheToken({
+      // Immutable metadata, cached for the session — a repeat trade on this
+      // token in the same tab fetches price only.
+      cacheToken({
         contract_address: result.token.contractAddress,
         chain: result.token.chain,
         symbol: result.token.symbol,
@@ -184,18 +186,21 @@ export function QuickLogForm({
     };
 
     setSaving(true);
+    setSaveError(null);
 
-    // Local write and outbox entry, one transaction. The network write happens
-    // afterwards from the queue — nothing here waits on it.
-    await putTrade(trade);
-
-    // Confirms the save without looking.
-    navigator.vibrate?.(15);
-
-    setState({ kind: 'idle' });
-    setSize(sizePresets[0] ?? null);
-    setSaving(false);
-  }, [state, size, activeSourceId, saving, sizePresets]);
+    // Optimistic: the row appears in every screen's SWR cache in this frame;
+    // if the server rejects it, it rolls back and the error surfaces here.
+    try {
+      await createTrade(trade);
+      navigator.vibrate?.(15);
+      setState({ kind: 'idle' });
+      setSize(sizePresets[0] ?? null);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  }, [state, size, activeSourceId, saving, sizePresets, createTrade]);
 
   const duplicate =
     state.kind === 'resolved' ? findOpenPosition(state.token.contractAddress) : undefined;
@@ -430,6 +435,12 @@ export function QuickLogForm({
               </>
             )}
           </div>
+
+          {saveError && (
+            <p className="text-center font-mono text-[11px] text-loss">
+              {saveError}
+            </p>
+          )}
 
           {/*
            * Resolved dropped the address row above the token card, so `clear`

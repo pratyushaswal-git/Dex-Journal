@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { chainLabel } from '@/components/TradeRows';
+import { CopyCA } from '@/components/CopyCA';
 import { formatMcap, formatPrice, formatPercent, formatDuration } from '@/lib/format';
 import type { ResolvedToken } from '@/lib/dexscreener';
 import type { WatchlistEntry, WatchlistList } from '@/lib/types';
@@ -122,7 +123,7 @@ export function WatchlistRow({
 
       {expanded && (
         <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onLogTrade(entry)}
@@ -130,6 +131,10 @@ export function WatchlistRow({
             >
               Log trade
             </button>
+            <CopyCA
+              address={entry.contract_address}
+              label={`Copy ${entry.symbol ?? 'contract'} address`}
+            />
             <button
               type="button"
               onClick={() => onRemove(entry)}

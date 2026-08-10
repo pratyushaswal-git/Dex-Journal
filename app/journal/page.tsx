@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import clsx from 'clsx';
-import { db } from '@/lib/db';
 import { formatPercent, formatUsd } from '@/lib/format';
 import { summarise } from '@/lib/metrics';
 import { useSettings } from '@/lib/settings';
+import { useSources, useTrades } from '@/lib/resources';
 import {
   applyFilters,
   countActiveFilters,
@@ -25,7 +24,6 @@ import { COLUMNS, TradeCard, TradeTable } from '@/components/TradeRows';
 import { TradeDetail } from '@/components/TradeDetail';
 import { EmptyState } from '@/components/EmptyState';
 import { JournalSkeleton, TradeRowsSkeleton } from '@/components/Skeleton';
-import { useLoading } from '@/lib/useLoading';
 import type { Trade } from '@/lib/types';
 
 /**
@@ -40,12 +38,13 @@ export default function JournalPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [detail, setDetail] = useState<Trade | null>(null);
 
-  const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
-  const sources = useLiveQuery(() => db.sources.toArray(), [], undefined);
+  const { trades, isLoading } = useTrades();
+  const { sources } = useSources();
   const all = useMemo(() => trades ?? [], [trades]);
-  // undefined means "not read yet", [] means "there are none" — the summary
-  // bar and the list below say different things for each.
-  const loading = useLoading(trades);
+  // SWR's isLoading is true only on the very first fetch — subsequent focus
+  // revalidations don't skeleton the screen, which is what we want. The
+  // summary bar and the list below say different things for loading vs. empty.
+  const loading = isLoading;
 
   // Read filter state out of the URL on mount. Done here rather than with
   // useSearchParams, which would force a Suspense bailout and drop the page

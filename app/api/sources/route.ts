@@ -1,7 +1,7 @@
-import { pullDeltas, pushMutation } from '@/lib/sync-route';
+import { createRow, listRows } from '@/lib/crud-route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const GET = (request: Request) => pullDeltas('sources', request);
-export const POST = (request: Request) => pushMutation('sources', request);
+export const GET = () => listRows('sources');
+export const POST = (request: Request) => createRow('sources', request);

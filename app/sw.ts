@@ -6,9 +6,9 @@ import { NetworkOnly, Serwist } from 'serwist';
  * Service worker. Its only job is the app shell: precache the build output so
  * a PWA cold launch paints without touching the network.
  *
- * It must not get involved in data. Every read already comes from IndexedDB,
- * and the sync routes are authenticated and mutating — a cached 200 from one
- * of those would be worse than useless.
+ * It must not get involved in data. Every read is a server round trip and
+ * every write is authenticated and mutating — a cached 200 from one of those
+ * would either show data that is not there or silently swallow a write.
  */
 
 declare global {

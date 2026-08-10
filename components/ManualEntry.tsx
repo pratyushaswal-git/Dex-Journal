@@ -7,7 +7,7 @@ import { parseAddress } from '@/lib/address';
 import { formatUsd, tzOffset } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { backfillExitPrice } from '@/lib/metrics';
-import { putTrade } from '@/lib/outbox';
+import { useTradeMutations } from '@/lib/resources';
 import type { Source, Trade } from '@/lib/types';
 
 /**
@@ -101,6 +101,8 @@ export function ManualEntry({
   const [exitedAt, setExitedAt] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { create: createTrade } = useTradeMutations();
 
   const numbers = useMemo(() => {
     const em = Number(entryMcap);
@@ -151,6 +153,7 @@ export function ManualEntry({
   const save = async () => {
     if (!valid || saving) return;
     setSaving(true);
+    setError(null);
 
     const now = new Date().toISOString();
     const entryAt = new Date(enteredAt).toISOString();
@@ -180,10 +183,15 @@ export function ManualEntry({
       created_at: now,
     };
 
-    await putTrade(trade);
-    navigator.vibrate?.(15);
-    setSaving(false);
-    onSaved();
+    try {
+      await createTrade(trade);
+      navigator.vibrate?.(15);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -380,6 +388,10 @@ export function ManualEntry({
         >
           Save past trade
         </button>
+
+        {error && (
+          <p className="text-center font-mono text-[11px] text-loss">{error}</p>
+        )}
       </div>
     </div>
   );

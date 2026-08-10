@@ -1,10 +1,8 @@
 'use client';
 
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/lib/db';
 import { AppShell } from '@/components/AppShell';
 import { Bar } from '@/components/Skeleton';
-import { useLoading } from '@/lib/useLoading';
+import { useTrades } from '@/lib/resources';
 
 /**
  * Insights — deferred, deliberately.
@@ -29,14 +27,8 @@ const PANELS = [
 ];
 
 export default function InsightsPage() {
-  const settled = useLiveQuery(
-    () => db.trades.filter((t) => t.status !== 'open').count(),
-    [],
-    undefined
-  );
-
-  const loading = useLoading(settled);
-  const count = settled ?? 0;
+  const { trades, isLoading } = useTrades();
+  const count = (trades ?? []).filter((t) => t.status !== 'open').length;
   const remaining = Math.max(THRESHOLD - count, 0);
 
   return (
@@ -44,7 +36,7 @@ export default function InsightsPage() {
       <header className="flex items-baseline justify-between border-b border-hairline px-gutter pb-3.5 pt-6 md:px-7 md:pb-[18px]">
         <h1 className="text-[22px] font-semibold tracking-[-0.015em]">Insights</h1>
         <span className="font-mono text-[11px] text-faint">
-          {loading ? '—' : count} settled
+          {isLoading ? '—' : count} settled
         </span>
       </header>
 
@@ -64,7 +56,7 @@ export default function InsightsPage() {
          * a count, so it waits for one — "Need 30 more trades" printed over an
          * unread database is a number nobody checked.
          */}
-        {loading ? (
+        {isLoading ? (
           <span className="flex items-center rounded-meta border border-hairline px-2 py-1">
             <Bar w="118px" h={12} dim />
           </span>

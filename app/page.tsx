@@ -1,18 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, defaultWatchlistId } from '@/lib/db';
 import { parseAddress, sameAddress } from '@/lib/address';
 import { formatUsd, formatPercent } from '@/lib/format';
 import { summarise, todaysTrades } from '@/lib/metrics';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
-import { putWatchlistEntry } from '@/lib/outbox';
+import {
+  useSources,
+  useTrades,
+  useWatchlistLists,
+  useWatchlistMutations,
+} from '@/lib/resources';
 import { AppShell } from '@/components/AppShell';
 import { QuickLogForm } from '@/components/QuickLogForm';
 import { OpenPositions } from '@/components/OpenPositions';
-import { useLoading } from '@/lib/useLoading';
 import dynamic from 'next/dynamic';
 import type { Trade } from '@/lib/types';
 import clsx from 'clsx';
@@ -59,41 +61,46 @@ export default function QuickLog() {
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
-  const addToWatchlist = useCallback(async (address: string) => {
-    const now = new Date().toISOString();
-    const listId = await defaultWatchlistId();
-    await putWatchlistEntry({
-      id: crypto.randomUUID(),
-      contract_address: address,
-      chain: parseAddress(address)?.kind === 'evm' ? 'bsc' : 'solana',
-      symbol: null,
-      token_name: null,
-      // No pool means no figures to record; the row shows a dash until one
-      // exists, which is the honest state rather than a fabricated zero.
-      added_mcap: null,
-      added_price: null,
-      // The log screen has no notion of an active list, so it files under the
-      // default rather than leaving the entry homeless.
-      list_id: listId,
-      note: null,
-      updated_at: now,
-      deleted_at: null,
-      created_at: now,
-    });
-    navigator.vibrate?.(15);
-  }, []);
+  const { trades, isLoading: tradesLoading } = useTrades();
+  const { sources: allSources } = useSources();
+  const { lists: watchlistLists } = useWatchlistLists();
+  const { create: createWatchlistEntry } = useWatchlistMutations();
 
-  const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
-  const sources = useLiveQuery(
-    () => db.sources.filter((s) => s.active !== false).toArray(),
-    [],
-    undefined
+  const addToWatchlist = useCallback(
+    async (address: string) => {
+      const now = new Date().toISOString();
+      const defaultList = watchlistLists?.find((l) => l.is_default) ?? null;
+      await createWatchlistEntry({
+        id: crypto.randomUUID(),
+        contract_address: address,
+        chain: parseAddress(address)?.kind === 'evm' ? 'bsc' : 'solana',
+        symbol: null,
+        token_name: null,
+        // No pool means no figures to record; the row shows a dash until one
+        // exists, which is the honest state rather than a fabricated zero.
+        added_mcap: null,
+        added_price: null,
+        // The log screen has no notion of an active list, so it files under
+        // the default rather than leaving the entry homeless.
+        list_id: defaultList?.id ?? null,
+        note: null,
+        updated_at: now,
+        deleted_at: null,
+        created_at: now,
+      });
+      navigator.vibrate?.(15);
+    },
+    [watchlistLists, createWatchlistEntry]
   );
 
   const all = useMemo(() => trades ?? [], [trades]);
+  const sources = useMemo(
+    () => (allSources ?? []).filter((s) => s.active !== false),
+    [allSources]
+  );
   // The header states today's figures as fact, so it must not state them
   // before the read has happened — "$0" and "not read yet" are different.
-  const loading = useLoading(trades);
+  const loading = tradesLoading;
 
   const today = useMemo(
     () => summarise(todaysTrades(all, settings.timezone, settings.rolloverHour)),

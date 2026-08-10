@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { chainLabel } from '@/components/TradeRows';
+import { CopyCA } from '@/components/CopyCA';
 import { delta } from '@/components/WatchlistRow';
 import { formatDuration, formatMcap, formatPercent, formatPrice } from '@/lib/format';
 import type { PriceMap } from '@/lib/usePrices';
@@ -103,6 +104,10 @@ export function WatchlistTable({
                 </select>
               )}
 
+              <CopyCA
+                address={entry.contract_address}
+                label={`Copy ${entry.symbol ?? 'contract'} address`}
+              />
               <button
                 type="button"
                 onClick={() => onLogTrade(entry)}

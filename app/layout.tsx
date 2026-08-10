@@ -61,8 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${archivo.variable} ${plexMono.variable}`}>
         <ThemeProvider>
-          <SyncProvider />
-          {children}
+          <SyncProvider>{children}</SyncProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
+import { CopyCA } from '@/components/CopyCA';
 import { truncateAddress } from '@/lib/address';
 import {
   formatClock,
@@ -14,7 +15,7 @@ import {
   tzOffset,
 } from '@/lib/format';
 import { holdMins, multiple, pnlUsd } from '@/lib/metrics';
-import { deleteTrade, putTrade } from '@/lib/outbox';
+import { useTradeMutations } from '@/lib/resources';
 import type { Source, Trade } from '@/lib/types';
 
 /**
@@ -81,6 +82,7 @@ export function TradeDetail({
   const [size, setSize] = useState(String(trade.size_usd));
   const [note, setNote] = useState(trade.note ?? '');
   const [noteDirty, setNoteDirty] = useState(false);
+  const { update: updateTrade, remove: removeTrade } = useTradeMutations();
 
   const rugged = trade.status === 'rugged';
   const value = multiple(trade);
@@ -90,7 +92,12 @@ export function TradeDetail({
   const offset = tzOffset(timeZone);
 
   const persist = async (patch: Partial<Trade>) => {
-    await putTrade({ ...trade, ...patch, updated_at: new Date().toISOString() });
+    try {
+      await updateTrade(trade.id, patch);
+    } catch {
+      // Rolled back by SWR; leaving the sheet open is enough of a signal that
+      // the change didn't stick — no toast infrastructure to reach for.
+    }
   };
 
   const saveSize = async () => {
@@ -102,8 +109,12 @@ export function TradeDetail({
   };
 
   const remove = async () => {
-    await deleteTrade(trade.id);
-    onClose();
+    try {
+      await removeTrade(trade.id);
+      onClose();
+    } catch {
+      // Same policy as persist — the row reappears optimistically.
+    }
   };
 
   /**
@@ -164,10 +175,16 @@ export function TradeDetail({
             </span>
             <span className="text-[13px] text-muted">{trade.token_name}</span>
           </span>
-          <span className="font-mono text-[11px] text-faint">
-            {trade.chain}
-            {trade.dex ? ` · ${trade.dex}` : ''} ·{' '}
-            {truncateAddress(trade.contract_address, 4, 4)}
+          <span className="flex items-center gap-1 font-mono text-[11px] text-faint">
+            <span>
+              {trade.chain}
+              {trade.dex ? ` · ${trade.dex}` : ''} ·{' '}
+              {truncateAddress(trade.contract_address, 4, 4)}
+            </span>
+            <CopyCA
+              address={trade.contract_address}
+              label={`Copy ${trade.symbol} address`}
+            />
           </span>
         </span>
 

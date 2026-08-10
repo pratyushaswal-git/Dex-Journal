@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
+import { CopyCA } from '@/components/CopyCA';
 import { formatDuration, formatMcap, formatUsd } from '@/lib/format';
 import { holdMins, isOvernight, liveMultiple } from '@/lib/metrics';
 import type { PriceMap } from '@/lib/usePrices';
@@ -58,10 +59,17 @@ function PositionRow({
   const overnight = isOvernight(trade, timezone, rolloverHour);
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onClose(trade)}
-      className="flex h-row w-full items-center justify-between border-t border-rule text-left"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClose(trade);
+        }
+      }}
+      className="flex h-row w-full cursor-pointer items-center justify-between border-t border-rule text-left"
     >
       <span className="flex flex-col gap-1">
         <span className="text-sm font-semibold tracking-[0.03em]">{trade.symbol}</span>
@@ -92,17 +100,23 @@ function PositionRow({
         </span>
       </span>
 
-      <span className="flex flex-col items-end gap-[3px]">
-        {running === null ? (
-          <span className="font-mono text-[11px] tabular-nums text-faint">
-            {formatUsd(trade.size_usd)}
-          </span>
-        ) : (
-          <Multiple value={running} size="row" />
-        )}
-        <span className="font-mono text-[10px] text-faint">{sourceName}</span>
+      <span className="flex items-center gap-1">
+        <span className="flex flex-col items-end gap-[3px]">
+          {running === null ? (
+            <span className="font-mono text-[11px] tabular-nums text-faint">
+              {formatUsd(trade.size_usd)}
+            </span>
+          ) : (
+            <Multiple value={running} size="row" />
+          )}
+          <span className="font-mono text-[10px] text-faint">{sourceName}</span>
+        </span>
+        <CopyCA
+          address={trade.contract_address}
+          label={`Copy ${trade.symbol} address`}
+        />
       </span>
-    </button>
+    </div>
   );
 }
 

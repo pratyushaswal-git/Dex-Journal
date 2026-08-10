@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Multiple } from '@/components/Multiple';
 import { formatDuration, formatMcap, formatPrice, formatUsd } from '@/lib/format';
 import { holdMins } from '@/lib/metrics';
-import { putTrade } from '@/lib/outbox';
+import { useTradeMutations } from '@/lib/resources';
 import type { ResolvedToken } from '@/lib/dexscreener';
 import type { Trade } from '@/lib/types';
 
@@ -28,6 +28,8 @@ export function CloseSheet({
 }) {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { update: updateTrade } = useTradeMutations();
 
   const exitPrice = live?.price ?? null;
   const exitMcap = live?.mcap ?? null;
@@ -41,21 +43,24 @@ export function CloseSheet({
     if (!rugged && exitPrice === null) return;
 
     setSaving(true);
+    setError(null);
     const now = new Date().toISOString();
 
-    await putTrade({
-      ...trade,
-      exit_at: now,
-      exit_mcap: rugged ? 0 : exitMcap,
-      exit_price: rugged ? 0 : exitPrice,
-      status: rugged ? 'rugged' : 'closed',
-      note: note.trim() || null,
-      updated_at: now,
-    });
-
-    navigator.vibrate?.(15);
-    setSaving(false);
-    onDone();
+    try {
+      await updateTrade(trade.id, {
+        exit_at: now,
+        exit_mcap: rugged ? 0 : exitMcap,
+        exit_price: rugged ? 0 : exitPrice,
+        status: rugged ? 'rugged' : 'closed',
+        note: note.trim() || null,
+      });
+      navigator.vibrate?.(15);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -148,6 +153,10 @@ export function CloseSheet({
           <p className="text-center font-mono text-[10px] leading-relaxed text-faint">
             Rugged records exit 0 · −1.00x · {formatUsd(-trade.size_usd, { signed: true })}
           </p>
+
+          {error && (
+            <p className="text-center font-mono text-[11px] text-loss">{error}</p>
+          )}
         </div>
       </div>
     </div>

@@ -1,18 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { db } from '@/lib/db';
 import { tzOffset } from '@/lib/format';
 import { DEFAULT_SETTINGS, saveSettings, useSettings } from '@/lib/settings';
-import { forceResync, subscribeToSync, sync, type SyncState } from '@/lib/sync';
-import { retryDead } from '@/lib/outbox';
+import { useSources, useTrades } from '@/lib/resources';
 import { useTheme } from '@/components/ThemeProvider';
 import { AppShell } from '@/components/AppShell';
-import { Caption, Row, RowValue, Section } from '@/components/settings/Rows';
+import { Caption, Row, Section } from '@/components/settings/Rows';
 import { SourcesSection } from '@/components/settings/SourcesSection';
-import { useLoading } from '@/lib/useLoading';
 import type { ThemeChoice } from '@/lib/theme';
 
 /**
@@ -41,24 +37,15 @@ function offsetLabel(timeZone: string): string {
 export default function SettingsPage() {
   const settings = useSettings();
   const { choice, resolved, setChoice } = useTheme();
-  const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [editingPreset, setEditingPreset] = useState<number | null>(null);
   const [presetDraft, setPresetDraft] = useState('');
-  const [confirmResync, setConfirmResync] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [pinCurrent, setPinCurrent] = useState('');
   const [pinNext, setPinNext] = useState('');
   const [pinState, setPinState] = useState<'idle' | 'saving' | 'done' | string>('idle');
 
-  const sources = useLiveQuery(
-    () => db.sources.orderBy('name').toArray(),
-    [],
-    undefined
-  );
-  const trades = useLiveQuery(() => db.trades.toArray(), [], undefined);
-  const sourcesLoading = useLoading(sources);
-
-  useEffect(() => subscribeToSync(setSyncState), []);
+  const { sources, isLoading: sourcesLoading } = useSources();
+  const { trades } = useTrades();
 
   const orderedSources = useMemo(() => {
     // Self first, then the callers, then anything archived.
@@ -330,83 +317,17 @@ export default function SettingsPage() {
           loading={sourcesLoading}
         />
 
-        {/* ---- Sync ---- */}
-        <Section title="Sync">
-          <Row label="Last sync">
-            <RowValue>
-              {syncState?.lastSync
-                ? new Intl.DateTimeFormat('en-GB', {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                    hour12: false,
-                    timeZone: settings.timezone,
-                  }).format(new Date(syncState.lastSync))
-                : 'never'}
-            </RowValue>
-          </Row>
-
-          <Row label="Pending">
-            <RowValue>
-              <span className={syncState?.pending ? 'text-warn' : undefined}>
-                {syncState?.pending ?? 0}
-              </span>{' '}
-              queued
-            </RowValue>
-          </Row>
-
-          {/* Only when there is something to decide about. */}
-          {!!syncState?.dead && (
-            <Row label="Failed">
-              <span className="flex items-center gap-3">
-                <RowValue>
-                  <span className="text-warn">{syncState.dead}</span> gave up
-                </RowValue>
-                <button
-                  type="button"
-                  onClick={() => void retryDead().then(() => sync())}
-                  className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
-                >
-                  Retry
-                </button>
-              </span>
-            </Row>
-          )}
-
-          <Row label="Sync now">
-            <button
-              type="button"
-              onClick={() => void sync()}
-              className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
-            >
-              {syncState?.running ? 'Syncing…' : 'Sync'}
-            </button>
-          </Row>
-
-          {/*
-           * Two taps rather than a native confirm — this is the only
-           * destructive-looking control in Settings and a browser dialog would
-           * be the only modal in the product.
-           */}
-          <Row label="Force resync">
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmResync) {
-                  setConfirmResync(true);
-                  window.setTimeout(() => setConfirmResync(false), 4000);
-                  return;
-                }
-                setConfirmResync(false);
-                void forceResync();
-              }}
-              className="h-chip rounded-control border border-hairline bg-input px-4 text-sm font-medium"
-            >
-              {confirmResync ? 'Confirm?' : 'Resync'}
-            </button>
-          </Row>
-          <Caption>re-pulls every row from the server</Caption>
-
-          {syncState?.lastError && <Caption>last error · {syncState.lastError}</Caption>}
+        {/* ---- Storage ---- */}
+        {/*
+         * There is no sync any more — every read and write goes straight to
+         * the server, so a "pending" count would always be 0 and a "Sync now"
+         * button would do nothing a page reload doesn't already do.
+         */}
+        <Section title="Storage">
+          <Caption>
+            Every trade, source and watched token lives on the server. This app
+            needs a connection to work; nothing is queued locally.
+          </Caption>
         </Section>
 
         {/*

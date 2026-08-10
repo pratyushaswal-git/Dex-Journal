@@ -4,7 +4,7 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { Row, Section } from '@/components/settings/Rows';
 import { SourceRowsSkeleton } from '@/components/Skeleton';
-import { putSource, putTrade } from '@/lib/outbox';
+import { useSourceMutations, useTradeMutations } from '@/lib/resources';
 import type { Source, Trade } from '@/lib/types';
 
 /**
@@ -34,6 +34,8 @@ export function SourcesSection({
 }) {
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [draft, setDraft] = useState('');
+  const { create: createSource, update: updateSource } = useSourceMutations();
+  const { update: updateTrade } = useTradeMutations();
 
   const countFor = (id: string) => trades.filter((t) => t.source_id === id).length;
   const now = () => new Date().toISOString();
@@ -42,7 +44,7 @@ export function SourcesSection({
     const trimmed = name.trim();
     if (!trimmed) return;
     const stamp = now();
-    await putSource({
+    await createSource({
       id: crypto.randomUUID(),
       name: trimmed,
       kind: 'kol',
@@ -58,11 +60,11 @@ export function SourcesSection({
   const rename = async (source: Source, name: string) => {
     const trimmed = name.trim();
     if (!trimmed || trimmed === source.name) return;
-    await putSource({ ...source, name: trimmed, updated_at: now() });
+    await updateSource(source.id, { name: trimmed });
   };
 
   const setArchived = async (source: Source, active: boolean) => {
-    await putSource({ ...source, active, updated_at: now() });
+    await updateSource(source.id, { active });
   };
 
   /**
@@ -75,7 +77,7 @@ export function SourcesSection({
     if (!into || into.id === from.id) return;
 
     for (const trade of trades.filter((t) => t.source_id === from.id)) {
-      await putTrade({ ...trade, source_id: into.id, updated_at: now() });
+      await updateTrade(trade.id, { source_id: into.id });
     }
     await setArchived(from, false);
     setMode({ kind: 'idle' });

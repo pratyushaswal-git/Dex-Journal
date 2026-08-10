@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { Multiple } from '@/components/Multiple';
+import { CopyCA } from '@/components/CopyCA';
 import { useTickWash } from '@/components/OpenPositions';
 import { EmptyState } from '@/components/EmptyState';
 import { DesktopPositionRowSkeleton } from '@/components/Skeleton';
@@ -15,8 +16,8 @@ import type { Source, Trade } from '@/lib/types';
  * Loaded only when a desktop viewport actually renders it.
  */
 
-/** Desktop columns: ticker · entry → · live · multiple. */
-const DESKTOP_COLS = '1fr 150px 150px 118px';
+/** Desktop columns: ticker · entry → · live · multiple · copy. */
+const DESKTOP_COLS = '1fr 150px 150px 118px 44px';
 
 function DesktopRow({
   trade,
@@ -33,11 +34,18 @@ function DesktopRow({
   const running = live ? liveMultiple(trade, live.price) : null;
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onClose(trade)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClose(trade);
+        }
+      }}
       style={{ gridTemplateColumns: DESKTOP_COLS }}
-      className="grid h-16 w-full items-center border-b border-rule px-7 text-left hover:bg-sunken"
+      className="grid h-16 w-full cursor-pointer items-center border-b border-rule px-7 text-left hover:bg-sunken"
     >
       <span className="flex flex-col gap-1">
         <span className="text-[15px] font-semibold tracking-[0.03em]">{trade.symbol}</span>
@@ -69,7 +77,14 @@ function DesktopRow({
           <Multiple value={running} size="open" />
         )}
       </span>
-    </button>
+
+      <span className="flex justify-end">
+        <CopyCA
+          address={trade.contract_address}
+          label={`Copy ${trade.symbol} address`}
+        />
+      </span>
+    </div>
   );
 }
 
@@ -110,6 +125,12 @@ export function ClosedToday({ trades }: { trades: Trade[] }) {
               )}
             >
               {formatUsd(pnl, { signed: true })}
+            </span>
+            <span className="flex justify-end">
+              <CopyCA
+                address={trade.contract_address}
+                label={`Copy ${trade.symbol} address`}
+              />
             </span>
           </div>
         );

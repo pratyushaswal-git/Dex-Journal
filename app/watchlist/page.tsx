@@ -1,18 +1,16 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
-import { db } from '@/lib/db';
 import { parseAddress, sameAddress } from '@/lib/address';
 import { prime } from '@/lib/clipboard';
 import { formatUsd } from '@/lib/format';
 import {
-  deleteWatchlistEntry,
-  deleteWatchlistList,
-  putWatchlistEntry,
-  putWatchlistList,
-} from '@/lib/outbox';
+  useWatchlist,
+  useWatchlistLists,
+  useWatchlistListMutations,
+  useWatchlistMutations,
+} from '@/lib/resources';
 import { useSettings } from '@/lib/settings';
 import { usePrices } from '@/lib/usePrices';
 import { AppShell } from '@/components/AppShell';
@@ -21,7 +19,6 @@ import { WatchlistTabs } from '@/components/WatchlistTabs';
 import { COLS, WatchlistTable } from '@/components/WatchlistTable';
 import { EmptyState } from '@/components/EmptyState';
 import { WatchlistRowSkeleton, WatchlistRowsSkeleton } from '@/components/Skeleton';
-import { useLoading } from '@/lib/useLoading';
 import type { WatchlistEntry } from '@/lib/types';
 
 /**
@@ -40,20 +37,25 @@ export default function WatchlistPage() {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const entries = useLiveQuery(
-    () => db.watchlist.orderBy('updated_at').reverse().toArray(),
-    [],
-    undefined
-  );
-  const lists = useLiveQuery(
-    () => db.watchlist_lists.orderBy('created_at').toArray(),
-    [],
-    undefined
-  );
+  const { entries, isLoading } = useWatchlist();
+  const { lists } = useWatchlistLists();
+  const { create: createEntry, update: updateEntry, remove: removeEntry } =
+    useWatchlistMutations();
+  const { create: createList, remove: removeListRow } = useWatchlistListMutations();
 
-  const all = useMemo(() => entries ?? [], [entries]);
-  const namedLists = useMemo(() => lists ?? [], [lists]);
-  const loading = useLoading(entries);
+  const all = useMemo(
+    () =>
+      [...(entries ?? [])].sort((a, b) =>
+        b.updated_at.localeCompare(a.updated_at)
+      ),
+    [entries]
+  );
+  const namedLists = useMemo(
+    () =>
+      [...(lists ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    [lists]
+  );
+  const loading = isLoading;
   const defaultList = useMemo(
     () => namedLists.find((l) => l.is_default) ?? null,
     [namedLists]
@@ -99,7 +101,7 @@ export default function WatchlistPage() {
       }
 
       const now = new Date().toISOString();
-      await putWatchlistEntry({
+      await createEntry({
         id: crypto.randomUUID(),
         contract_address: result.token.contractAddress,
         chain: result.token.chain,
@@ -119,42 +121,41 @@ export default function WatchlistPage() {
       setAdding(false);
       setTyping(false);
     },
-    [list, activeList, defaultList]
+    [list, activeList, defaultList, createEntry]
   );
 
-  const createList = useCallback(async (name: string) => {
-    const now = new Date().toISOString();
-    const id = crypto.randomUUID();
-    await putWatchlistList({
-      id,
-      name,
-      is_default: false,
-      updated_at: now,
-      deleted_at: null,
-      created_at: now,
-    });
-    setActiveList(id);
-  }, []);
+  const addList = useCallback(
+    async (name: string) => {
+      const now = new Date().toISOString();
+      const id = crypto.randomUUID();
+      await createList({
+        id,
+        name,
+        is_default: false,
+        updated_at: now,
+        deleted_at: null,
+        created_at: now,
+      });
+      setActiveList(id);
+    },
+    [createList]
+  );
 
   /**
    * Deleting a list keeps its entries — it ungroups them. Losing watched
    * tokens because a list was tidied away would be a bad trade.
    */
-  const removeList = useCallback(
+  const deleteList = useCallback(
     async (id: string) => {
       // Entries fall back to the default rather than being orphaned.
       const fallback = defaultList?.id ?? null;
       for (const entry of all.filter((e) => e.list_id === id)) {
-        await putWatchlistEntry({
-          ...entry,
-          list_id: fallback,
-          updated_at: new Date().toISOString(),
-        });
+        await updateEntry(entry.id, { list_id: fallback });
       }
-      await deleteWatchlistList(id);
+      await removeListRow(id);
       setActiveList((current) => (current === id ? null : current));
     },
-    [all, defaultList]
+    [all, defaultList, updateEntry, removeListRow]
   );
 
   const paste = useCallback(async () => {
@@ -235,8 +236,8 @@ export default function WatchlistPage() {
         lists={namedLists}
         selected={activeList}
         onSelect={setActiveList}
-        onCreate={(name) => void createList(name)}
-        onDelete={(id) => void removeList(id)}
+        onCreate={(name) => void addList(name)}
+        onDelete={(id) => void deleteList(id)}
       />
 
       <div className="flex-1">
@@ -279,13 +280,9 @@ export default function WatchlistPage() {
               onLogTrade={(e: WatchlistEntry) =>
                 router.push(`/?ca=${encodeURIComponent(e.contract_address)}`)
               }
-              onRemove={(e: WatchlistEntry) => void deleteWatchlistEntry(e.id)}
+              onRemove={(e: WatchlistEntry) => void removeEntry(e.id)}
               onMove={(e: WatchlistEntry, listId: string | null) =>
-                void putWatchlistEntry({
-                  ...e,
-                  list_id: listId,
-                  updated_at: new Date().toISOString(),
-                })
+                void updateEntry(e.id, { list_id: listId })
               }
             />
           </div>
@@ -304,13 +301,9 @@ export default function WatchlistPage() {
                 // token card is in memory before the screen finishes changing.
                 router.push(`/?ca=${encodeURIComponent(e.contract_address)}`)
               }
-              onRemove={(e: WatchlistEntry) => void deleteWatchlistEntry(e.id)}
+              onRemove={(e: WatchlistEntry) => void removeEntry(e.id)}
               onMove={(e: WatchlistEntry, listId: string | null) =>
-                void putWatchlistEntry({
-                  ...e,
-                  list_id: listId,
-                  updated_at: new Date().toISOString(),
-                })
+                void updateEntry(e.id, { list_id: listId })
               }
             />
           ))}

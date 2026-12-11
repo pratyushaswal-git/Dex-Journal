@@ -41,3 +41,9 @@ yarn-error.log*
 
 # testing / coverage
 coverage/
+
+# Local-only working notes (kept on disk, not published)
+CLAUDE.md
+/design/
+Design system three proposals-handoff.zip
+.claude/
